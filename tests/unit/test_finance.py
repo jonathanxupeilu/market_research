@@ -416,7 +416,7 @@ def us_annual_income() -> dict[str, Any]:
         ("2025-12-31", "2025/FY", "004001999", "营业收入", 87487510000),
         ("2025-12-31", "2025/FY", "004007001", "研发费用", 10604993000),
         ("2024-12-31", "2024/FY", "004001999", "营业收入", 65731559000),
-        ("2024-12-31", "2024/FY", "004007001", "研发费用", 13037304000),
+        ("2024-12-31", "2024/FY", "004007001", "研发费用", 13_037_304_000),
         # 同一天的第四季度单季：混进来会把年报读成季报
         ("2025-12-31", "2025/Q4", "004001999", "营业收入", 34650241000),
         ("2025-12-31", "2025/Q4", "004007001", "研发费用", 2025954000),
@@ -604,12 +604,12 @@ def a_share_cashflow() -> dict[str, Any]:
             "data": [
                 {
                     "REPORT_DATE": "2025-12-31 00:00:00",
-                    "NETCASH_OPERATE": 59135544000,
-                    "CONSTRUCT_LONG_ASSET": 156807853000,
+                    "NETCASH_OPERATE": 59_135_544_000,
+                    "CONSTRUCT_LONG_ASSET": 156_807_853_000,
                 },
                 {
                     "REPORT_DATE": "2024-12-31 00:00:00",
-                    "NETCASH_OPERATE": 133450000000,
+                    "NETCASH_OPERATE": 133_450_000_000,
                     "CONSTRUCT_LONG_ASSET": 97360000000,
                 },
             ]
@@ -631,7 +631,7 @@ def test_a_share_trend_and_rd_people_ratio() -> None:
     )
 
     assert [t.year for t in layer.trend] == ["2024", "2025"]
-    assert layer.trend[-1].fcf == 59135544000 - 156807853000
+    assert layer.trend[-1].fcf == 59_135_544_000 - 156_807_853_000
     assert layer.rd_people is not None
     assert layer.rd_people.people == 127665
     assert layer.rd_people.total == 869622
@@ -658,5 +658,5 @@ def test_finance_cache_keeps_the_trend(tmp_path) -> None:
 
     assert loaded is not None
     assert [t.year for t in loaded.trend] == ["2024", "2025"]
-    assert loaded.trend[-1].capex == 156807853000
+    assert loaded.trend[-1].capex == 156_807_853_000
     assert loaded.rd_people is not None and loaded.rd_people.ratio == 14.7
