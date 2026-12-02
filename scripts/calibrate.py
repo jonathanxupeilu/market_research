@@ -33,18 +33,19 @@ from market_research.calibration import (  # noqa: E402
 )
 
 # 真实单价（元 / 百万 token）。切换厂商只改这两张表，不动逻辑。
+# 模型 ID 以服务端返回为准：deepseek-flash / deepseek-v4-pro。
 PEAK_PRICES: dict[str, Price] = {
-    "deepseek-v4.1-flash": Price(input_per_million=2.0, output_per_million=8.0),
+    "deepseek-flash": Price(input_per_million=2.0, output_per_million=8.0),
     "deepseek-v4-pro": Price(input_per_million=9.0, output_per_million=27.0),
 }
 
 OFFPEAK_PRICES: dict[str, Price] = {
-    "deepseek-v4.1-flash": Price(input_per_million=1.0, output_per_million=4.0),
+    "deepseek-flash": Price(input_per_million=1.0, output_per_million=4.0),
     "deepseek-v4-pro": Price(input_per_million=4.5, output_per_million=13.5),
 }
 
 # 模型型号走配置，不写死在逻辑里。换厂商只改 .env。
-LIGHT_MODEL = os.environ.get("LLM_LIGHT_MODEL", "deepseek-v4.1-flash")
+LIGHT_MODEL = os.environ.get("LLM_LIGHT_MODEL", "deepseek-flash")
 FLAGSHIP_MODEL = os.environ.get("LLM_FLAGSHIP_MODEL", "deepseek-v4-pro")
 
 # 默认全部走轻量。要升级某段，在 .env 里写 LLM_FLAGSHIP_SECTIONS=优化建议
