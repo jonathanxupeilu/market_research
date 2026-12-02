@@ -1,0 +1,24 @@
+  1588s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  1974s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  2370s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  2756s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  3147s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  3540s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  3545s 检索 6 条查询，去重后 28 篇，耗时 2.5 秒
+  3986s HTTP Request: POST https://api.deepseek.com/v1/chat/completions "HTTP/1.1 200 OK"
+ 75767s 第 1 次模型调用，返回 12273 字符，耗时 72.2 秒
+ 75768s 第 1 次校验，2 处违规
+ 75905s HTTP Request: POST https://api.deepseek.com/v1/chat/completions "HTTP/1.1 200 OK"
+Traceback (most recent call last):
+  File "F:\projects\market_research\scripts\industry.py", line 114, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "F:\projects\market_research\scripts\industry.py", line 95, in main
+    layer = researcher.research(args.industry, year=args.year, focus=args.focus)
+  File "F:\projects\market_research\src\market_research\research\generate.py", line 196, in research
+    raw = self._llm.complete(system=system, user=_render_user(industry, hits, violations))
+  File "F:\projects\market_research\src\market_research\llm.py", line 58, in complete
+    raise LlmOutputError(
+    ...<2 lines>...
+    )
+market_research.llm.LlmOutputError: 输出被截断：已达 max_tokens=16000，已产出 9453 字符。提高上限或拆分任务。

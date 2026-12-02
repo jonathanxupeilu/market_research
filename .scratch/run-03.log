@@ -1,0 +1,11 @@
+  1685s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  2070s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  2461s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  3498s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  4100s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  4706s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  4717s 检索 6 条查询，去重后 28 篇，耗时 3.6 秒
+  5245s HTTP Request: POST https://api.deepseek.com/v1/chat/completions "HTTP/1.1 200 OK"
+ 50443s [行业结构与竞争] 第 1 次调用，返回 6592 字符，耗时 45.7 秒
+ 50444s [行业结构与竞争] 第 1 次校验，1 处违规
+ 50640s HTTP Request: POST https://api.deepseek.com/v1/chat/completions "HTTP/1.1 200 OK"

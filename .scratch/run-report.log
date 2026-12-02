@@ -1,0 +1,19 @@
+  1603s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  1990s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  2378s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  2761s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  3144s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  3753s HTTP Request: POST https://api.tavily.com/search "HTTP/1.1 200 OK"
+  3763s 检索 6 条查询，去重后 28 篇，耗时 2.7 秒
+  4093s HTTP Request: POST https://api.deepseek.com/v1/chat/completions "HTTP/1.1 200 OK"
+ 18711s [行业结构与竞争] 第 1 次调用，返回 4849 字符，耗时 14.9 秒
+ 18711s [行业结构与竞争] 第 1 次校验，1 处违规
+ 18909s HTTP Request: POST https://api.deepseek.com/v1/chat/completions "HTTP/1.1 200 OK"
+ 32263s [行业结构与竞争] 第 2 次调用，返回 5069 字符，耗时 13.6 秒
+ 32264s [行业结构与竞争] 第 2 次校验，1 处违规
+ 32264s [行业结构与竞争] 两轮校验都没过，降级问题格子：1 处
+ 32374s HTTP Request: POST https://api.deepseek.com/v1/chat/completions "HTTP/1.1 200 OK"
+ 46217s [商业模式] 第 1 次调用，返回 7636 字符，耗时 14.0 秒
+ 46218s [商业模式] 第 1 次校验，0 处违规
+行业层生成完成，耗时 45 秒
+已写入 output\report.html（27 KB，16 节）
