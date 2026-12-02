@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "公司与行业理解报告生成工具"
 requires-python = ">=3.10"
 dependencies = [
+    "httpx>=0.29.0",
     "openai>=3.61.0",
     "python-dotenv>=1.2.4",
 ]
