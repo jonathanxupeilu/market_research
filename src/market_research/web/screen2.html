@@ -186,6 +186,9 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
 .go.blocked{background:rgba(255,255,255,.09);color:var(--dim);cursor:pointer}
 .go.blocked:hover{background:rgba(255,255,255,.14)}
 .stat .why{color:var(--warm);margin-right:6px}
+/* 底栏里偶尔会挂一个「打开上次那份」的链接，默认蓝色在暗底上太扎眼 */
+.stat a{color:var(--dim);text-decoration:none;border-bottom:1px solid var(--line2)}
+.stat a:hover{color:var(--ink)}
 @keyframes deny{
   0%,100%{outline:2px solid rgba(242,196,107,0);outline-offset:3px}
   18%,62%{outline:2px solid rgba(242,196,107,.8);outline-offset:3px}
@@ -342,7 +345,7 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
   var MAX = 8;
   var $ = function(id){ return document.getElementById(id); };
   var S = { draft: null, questions: [], busy: false, job: null, poll: null,
-            answers: null, running: false, done: false };
+            answers: null, running: false, done: false, submitting: false };
 
   function esc(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
@@ -437,6 +440,12 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
     sessionStorage.setItem('brief.draft', JSON.stringify(S.draft));
   }
 
+  function saveQuestions(){
+    // 刷新不该把改过的问题丢掉：再让模型抽一次要 20 秒，抽出来还可能不一样。
+    // 用 sessionStorage 而不是 localStorage —— 关掉标签页就该是新的一轮。
+    try{ sessionStorage.setItem('brief.questions', JSON.stringify(S.questions)); }catch(e){}
+  }
+
   /* ---------- B 问题 ---------- */
   function payloadDraft(){
     return {
@@ -446,6 +455,17 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
       responsibilities: S.draft.responsibilities || [],
       requirements: S.draft.requirements || []
     };
+  }
+
+  // 输入指纹：只用来判断「服务端那个任务是不是我这份输入发起的」，不做安全用途。
+  // 换了公司、或者改了某条问题，就不该接回旧任务 —— 否则日志里滚的是别人家公司。
+  function fingerprint(){
+    var parts = [val('f-company'), val('f-industry'), val('f-position')];
+    S.questions.forEach(function(q){ parts.push(q.text); });
+    var s = parts.join('|');
+    var h = 0;
+    for(var i = 0; i < s.length; i++){ h = (h * 31 + s.charCodeAt(i)) | 0; }
+    return (h >>> 0).toString(36) + '-' + s.length;
   }
 
   function skeleton(){
@@ -557,6 +577,7 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
 
   function refreshStat(){
     saveDraft();
+    saveQuestions();
     var n = S.questions.length;
     var empty = S.questions.filter(function(q){ return !q.text.trim(); }).length;
     var el = $('stat');
@@ -631,12 +652,33 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
     return out;
   }
 
+  function saveAnswers(){
+    // 产品判断是最贵的一块人工输入：读者可能写了十分钟。刷新丢掉不可接受。
+    try{ sessionStorage.setItem('brief.product', JSON.stringify(buildAnswers())); }catch(e){}
+  }
+
+  function loadAnswers(){
+    var a = null;
+    try{ a = JSON.parse(sessionStorage.getItem('brief.product') || 'null'); }catch(e){ a = null; }
+    var p = (a && a.product_judgement) || null;
+    if(!p) return;
+    setVal('p-claim', p.claim);
+    (p.supports || []).slice(0, 3).forEach(function(s, i){
+      setVal('p-s' + i + '-claim', s.claim);
+      setVal('p-s' + i + '-ev', s.evidence);
+      setVal('p-s' + i + '-kind', s.kind === '事实' ? '事实' : '推断');
+    });
+    $('p-sample').checked = !!p.is_sample;
+    if(p.claim) $('fold-product').open = true;
+  }
+
   function markFilled(){
     var a = buildAnswers();
     var cp = $('chk-product');
     var hasP = !!a.product_judgement;
     cp.textContent = hasP ? '已填' : '未填';
     cp.className = 'chk' + (hasP ? ' on' : '');
+    saveAnswers();
   }
   document.addEventListener('input', function(e){
     if(e.target.closest('#fold-product')) markFilled();
@@ -667,6 +709,14 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
   });
 
   /* ---------- 生成 ---------- */
+  function renderLogs(lines){
+    $('logbody').innerHTML = lines.map(function(l){
+      var bad = /跳过|失败|断了|error/i.test(l);
+      return '<span class="ln' + (bad ? ' err' : '') + '">' + esc(l) + '</span>';
+    }).join('') || '<span class="ln">…</span>';
+    $('logbody').scrollTop = $('logbody').scrollHeight;
+  }
+
   function openLogs(){
     $('logs').classList.add('on');
     document.body.style.paddingBottom = '390px';
@@ -677,13 +727,16 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
   }
 
   $('run').addEventListener('click', async function(){
-    if(S.running || S.done) return;
+    // submitting 挡的是「上一跳还没回来又点一下」：那会儿 S.running 已经是 true，
+    // 但按钮的 disabled 要等这次事件走完才生效，双击能钻进来。
+    if(S.running || S.done || S.submitting) return;
     var btn = this;
     if(btn.classList.contains('blocked')){
       // 缺东西的时候按下去不是什么都不做，而是跳到该改的那一格。
       pointAtProblem();
       return;
     }
+    S.submitting = true;
     S.running = true;
     btn.disabled = true;
     btn.innerHTML = '正在生成…';
@@ -699,6 +752,7 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
 
     var body = payloadDraft();
     body.answers = buildAnswers();
+    body.factor = fingerprint();
 
     try{
       var res = await fetch('/api/generate', {
@@ -708,14 +762,21 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
       var data = await res.json();
       if(!data.ok){ throw new Error(data.reason || '任务没起来'); }
       S.job = data.id;
+      if(data.joined){
+        // 服务端手上已经有一轮在跑（另一个标签页、或者刷新前那一轮）。接上它的日志，
+        // 不另起一份：两个线程跑同一家公司，是两份钱。
+        $('stat').innerHTML = '<b>本机已经有一轮在跑</b> · 先让它跑完，日志接在这儿';
+        $('logfoot').textContent = '同一时间只跑一个，接的是已经在跑的那份';
+      }
       poll();
     }catch(err){
       finish('failed', err.message || '任务没起来');
+    }finally{
+      S.submitting = false;
     }
   });
 
   function poll(){
-    var started = Date.now();
     S.poll = setInterval(async function(){
       var res, data;
       try{
@@ -724,13 +785,9 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
       }catch(e){ return; }
       if(!data.ok) return;
       var job = data.job;
-      var lines = job.logs || [];
-      $('logbody').innerHTML = lines.map(function(l){
-        var bad = /跳过|失败|断了|error/i.test(l);
-        return '<span class="ln' + (bad ? ' err' : '') + '">' + esc(l) + '</span>';
-      }).join('') || '<span class="ln">…</span>';
-      $('logbody').scrollTop = $('logbody').scrollHeight;
-      $('logmeta').textContent = Math.round((Date.now() - started) / 1000) + ' s';
+      renderLogs(job.logs || []);
+      // 时长由服务端给：刷新接回来的任务已经跑了一分多，页面上不该重新从 0 算。
+      $('logmeta').textContent = Math.round(job.elapsed || 0) + ' s';
 
       if(job.state === 'done'){
         clearInterval(S.poll);
@@ -763,14 +820,80 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
     $('logtitle').className = 't fail';
     $('logtitle').innerHTML = '<i></i>断了';
     $('logfoot').textContent = payload || '失败';
-    $('stat').innerHTML = '<span class="w">生成断了</span> · 上面最后一行写了断在哪层';
+    $('stat').innerHTML = '<span class="w">生成断了</span> · 上面最后一行写了断在哪层，问题改好再点一次';
     btn.disabled = false;
+    // 上一次成功时挂过「打开报告」的跳转，不清掉的话点「重试」会跳去看旧报告。
+    btn.onclick = null;
     btn.innerHTML = '重试一次 <span class="ar">→</span>';
   }
 
+  /* ---------- 刷新之后 ---------- */
+  // 刷新会丢掉内存里的一切：任务号、轮询、日志。但服务端不知道页面刷新过，任务还在跑。
+  // 所以进来先问一句「我这份输入有没有任务」：有就接上，而不是让人以为没跑成、再点一次。
+  async function resumeJob(){
+    var fp = fingerprint();
+    var data;
+    try{
+      var res = await fetch('/api/jobs/latest?factor=' + encodeURIComponent(fp));
+      data = await res.json();
+    }catch(err){ return; }
+    if(!data.ok || !data.job) return;
+    var job = data.job;
+
+    if(job.state === 'running'){
+      S.running = true;
+      S.job = job.id;
+      $('run').disabled = true;
+      $('run').innerHTML = '正在生成…';
+      openLogs();
+      $('logtitle').className = 't';
+      $('logtitle').innerHTML = '<i></i>生成中';
+      $('logfoot').textContent = '刷新前那一轮还在跑，接上了';
+      $('stat').innerHTML = '<b>接着上一轮</b> · 日志还在往这儿流';
+      renderLogs(job.logs || []);
+      poll();
+      return;
+    }
+    if(job.state === 'done' && job.out){
+      restoreFinished(job);
+      return;
+    }
+    if(job.state === 'failed'){
+      finish('failed', job.error || '上一次断了');
+    }
+  }
+
+  function restoreFinished(job){
+    // 不锁按钮：读者可能就是想改两个问题再跑一遍。这里只是告诉他「上次那份已经好了」。
+    S.job = job.id;
+    $('logtitle').className = 't done';
+    $('logtitle').innerHTML = '<i></i>上次已完成';
+    $('logfoot').textContent = job.kb + ' KB · ' + job.facts + ' 条来源 · 共 ' + job.seconds + ' 秒';
+    $('logbody').innerHTML = (job.logs || []).map(function(l){
+      return '<span class="ln">' + esc(l) + '</span>';
+    }).join('');
+    $('open').style.display = 'inline-flex';
+    $('open').onclick = function(){ location.href = job.out; };
+    $('stat').innerHTML = '<b>上次这份已经生成好</b> · <a href="' + esc(job.out) + '">打开报告</a>，或改完再跑一遍';
+  }
+
+  // 刷新回来先看本地有没有上次那份问题：有就直接摆出来，不调模型 ——
+  // 再抽一次要 20 秒，抽出来还可能不一样，读者刚改的字就白改了。
+  function restoreQuestions(){
+    var saved = null;
+    try{ saved = JSON.parse(sessionStorage.getItem('brief.questions') || 'null'); }catch(e){ saved = null; }
+    if(!Array.isArray(saved) || !saved.length) return false;
+    S.questions = saved;
+    renderQuestions();
+    $('qmeta').textContent = S.questions.length + ' 条 · 刷新前那份';
+    return true;
+  }
+
   /* ---------- 起手 ---------- */
+  loadAnswers();
+  if(!restoreQuestions()) genQuestions();
   refreshStat();
-  genQuestions();
+  resumeJob();
 
   // 直接展开 C 区：演示时想跳过「点两下」，截图核对时也不用想办法模拟点击。
   if(new URLSearchParams(location.search).get('open') === '1'){

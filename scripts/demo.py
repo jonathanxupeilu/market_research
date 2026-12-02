@@ -24,6 +24,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -151,10 +152,45 @@ class GenJob:
     kb: int = 0
     facts: int = 0
     started: float = 0.0
+    # 输入指纹。刷新页面后要靠它判断「服务端这个任务是不是我这一份输入发起的」：
+    # 换了 JD 还接回上一个任务，日志里滚的会是别人家公司。
+    factor: str = ""
 
 
 _JOBS: dict[str, GenJob] = {}
 _JOBS_LOCK = threading.Lock()
+
+# 任务记录留最近这么多个。不清理的话，演示时点十几次，每一轮的日志都挂在内存里。
+KEEP_JOBS = 20
+
+
+def _trim_locked() -> None:
+    """按开始时间丢掉最老的非运行任务。调用方必须已经持有 _JOBS_LOCK。"""
+    if len(_JOBS) <= KEEP_JOBS:
+        return
+    idle = sorted(
+        (job for job in _JOBS.values() if job.state != "running"),
+        key=lambda job: job.started,
+    )
+    for job in idle[: len(_JOBS) - KEEP_JOBS]:
+        _JOBS.pop(job.id, None)
+
+
+def _claim_job(factor: str) -> tuple[GenJob, bool]:
+    """要一个生成任务，第二项表示「复用了别人正在跑的那个」。
+
+    单飞：同一时间只跑一个。原来每点一次就新起一个线程，连点两下就是两份钱、
+    两遍缓存写入；更糟的是页面刷新后按钮回到可点状态，读者以为没跑成，又点一次。
+    """
+    with _JOBS_LOCK:
+        for job in _JOBS.values():
+            if job.state == "running":
+                return job, True
+        created = GenJob(id=uuid.uuid4().hex[:8], started=time.time(), factor=factor)
+        _JOBS[created.id] = created
+        _trim_locked()
+        return created, False
+
 
 
 def _generate(job: GenJob, payload: dict[str, Any]) -> None:
@@ -212,7 +248,18 @@ def _job_json(job: GenJob) -> dict[str, Any]:
             "seconds": job.seconds,
             "kb": job.kb,
             "facts": job.facts,
+            "factor": job.factor,
+            # 由服务端算，不让页面自己从 0 开始计：刷新接回来的任务已经跑了两分钟，
+            # 页面上那个计时器得说两分钟，而不是「刚接上，0 秒」。
+            "elapsed": round(time.time() - job.started, 1) if job.started else 0.0,
         }
+
+
+def _latest_job(factor: str) -> GenJob | None:
+    """同一份输入最近的那一次任务。刷新后靠它决定是接上、还是给个「打开上次那份」。"""
+    with _JOBS_LOCK:
+        same = [job for job in _JOBS.values() if not factor or job.factor == factor]
+        return max(same, key=lambda job: job.started) if same else None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -243,7 +290,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, page.read_bytes(), "text/html; charset=utf-8")
 
     def do_GET(self) -> None:
-        path = self.path.split("?")[0]
+        path, _, query = self.path.partition("?")
         if path in ("/", "/index.html"):
             self._page("screen1.html")
         elif path in ("/screen2", "/screen2.html"):
@@ -271,6 +318,11 @@ class Handler(BaseHTTPRequestHandler):
                 200,
                 {"ok": True, "answers": json.loads(sample.read_text(encoding="utf-8"))},
             )
+        elif path == "/api/jobs/latest":
+            # 必须排在 /api/jobs/<id> 前面，否则 "latest" 会被当成一个任务号。
+            factor = parse_qs(query).get("factor", [""])[0]
+            found = _latest_job(factor)
+            self._json(200, {"ok": True, "job": _job_json(found) if found else None})
         elif path.startswith("/api/jobs/"):
             job = _JOBS.get(path[len("/api/jobs/") :])
             if job is None:
@@ -313,11 +365,12 @@ class Handler(BaseHTTPRequestHandler):
         # 生成是分钟级的活，不能占着这次请求：起一个线程，立刻回任务号，
         # 页面按任务号轮询日志。进度条上滚的是真日志，不是定时器编出来的。
         if route == "/api/generate":
-            job = GenJob(id=uuid.uuid4().hex[:8], started=time.time())
-            with _JOBS_LOCK:
-                _JOBS[job.id] = job
-            threading.Thread(target=_generate, args=(job, payload), daemon=True).start()
-            self._json(200, {"ok": True, "id": job.id})
+            factor = str(payload.get("factor") or "")
+            job, joined = _claim_job(factor)
+            if not joined:
+                threading.Thread(target=_generate, args=(job, payload), daemon=True).start()
+            # joined 时把正在跑的那个任务号交回去，页面接上它的日志 —— 不是再起一份。
+            self._json(200, {"ok": True, "id": job.id, "joined": joined})
             return
 
         worker = _parse if route == "/api/parse" else _plan

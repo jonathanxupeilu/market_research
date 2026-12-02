@@ -38,3 +38,19 @@ def test_blocked_button_is_clickable_and_points_at_the_field() -> None:
 def test_first_screen_keeps_the_last_draft() -> None:
     html = read("screen1.html")
     assert "brief.last" in html, "从第二步退回第一步，JD 和解析结果不该丢"
+
+
+def test_second_screen_keeps_questions_and_judgement() -> None:
+    html = read("screen2.html")
+    assert "brief.questions" in html, "改过的问题一刷新就没了，等于让人重等 20 秒模型"
+    assert "brief.product" in html, "产品判断是最贵的人工输入，写了十分钟不该丢"
+    assert "saveQuestions()" in html
+    assert "restoreQuestions()" in html, "本地有就直接摆出来，别每次都让模型重抽"
+
+
+def test_second_screen_resumes_the_job_it_left_running() -> None:
+    html = read("screen2.html")
+    assert "/api/jobs/latest?factor=" in html, "刷新后要按输入指纹问一句：我这份是不是还在跑"
+    assert "resumeJob()" in html
+    assert "data.joined" in html, "服务端说「已经有一轮在跑」时，页面要接上它的日志"
+    assert "submitting" in html, "两次 async 之间双击能钻进来，得单独挡一道"
