@@ -22,3 +22,13 @@ Status: ready-for-agent
 ## Blocked by
 
 None — can start immediately
+
+## Comments
+
+**2026-12-02 — dry-run 完成，真实运行仍被阻断**
+
+- 成本账本已按 TDD 落地：`src/market_research/calibration.py`，4 个单测全绿。
+- `scripts/calibrate.py --dry-run` 可跑，输出三档画像的成本表。
+- 结论见 `docs/calibration.md`：5 分钟成立；标准档 5.44 元略超 5 元。
+- **未完成项**：`--run` 真实运行未实现，依赖 05（检索通道）与 06（接口通道）。因此本 issue 不关闭。
+- **待替换**：`DEFAULT_PRICES` 是占位单价，必须换成真实报价后重算。
