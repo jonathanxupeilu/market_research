@@ -3,16 +3,20 @@
 目的只有一个：把「5 分钟 / 5 元出一份报告」从估算变成数字。
 
 用法：
-    python scripts/calibrate.py --dry-run     # 用三档假设画像算账，不联网
-    python scripts/calibrate.py --run         # 真实跑一次，需先配好 .env（未实现）
+    python scripts/calibrate.py --dry-run            # 按高峰价算（保守）
+    python scripts/calibrate.py --dry-run --offpeak  # 按空闲价算
+    python scripts/calibrate.py --run                # 真实跑一次（未实现）
 
-注意：DEFAULT_PRICES 里的单价是**占位值**，必须替换成你实际在用的模型报价。
-     占位值算出来的结论只能看量级，不能当结论用。
+单价来源：DeepSeek 官方价目表，2026-12-02 核对。
+高峰时段为北京时间工作日 09:00-12:00、14:00-18:00；其余时段及周末、
+法定节假日执行空闲价，恰为高峰的一半。
+只取缓存未命中价 —— 宁可高估，不可低估。
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -24,11 +28,20 @@ from market_research.calibration import (  # noqa: E402
     Price,
 )
 
-# 占位单价（元 / 百万 token）。替换成真实报价后结论才有效。
-DEFAULT_PRICES = {
-    "light": Price(input_per_million=2.0, output_per_million=8.0),
-    "flagship": Price(input_per_million=15.0, output_per_million=60.0),
+# 真实单价（元 / 百万 token）。切换厂商只改这两张表，不动逻辑。
+PEAK_PRICES: dict[str, Price] = {
+    "deepseek-v4.1-flash": Price(input_per_million=2.0, output_per_million=8.0),
+    "deepseek-v4-pro": Price(input_per_million=9.0, output_per_million=27.0),
 }
+
+OFFPEAK_PRICES: dict[str, Price] = {
+    "deepseek-v4.1-flash": Price(input_per_million=1.0, output_per_million=4.0),
+    "deepseek-v4-pro": Price(input_per_million=4.5, output_per_million=13.5),
+}
+
+# 模型型号走配置，不写死在逻辑里。换厂商只改 .env。
+LIGHT_MODEL = os.environ.get("LLM_LIGHT_MODEL", "deepseek-v4.1-flash")
+FLAGSHIP_MODEL = os.environ.get("LLM_FLAGSHIP_MODEL", "deepseek-v4-pro")
 
 # 三档画像：每段多少次调用、每次多少 token、每次多久。
 # 一档 = 一种检索深度假设，用来看「钱和时间」怎么随深度走。
@@ -62,20 +75,22 @@ PROFILES: dict[str, dict[str, dict[str, int]]] = {
     },
 }
 
-# 判断建议用哪个档位：前三段（行业、格局、上下游）要吃检索，用轻量模型；
-# 后两段（建议、成品）要下判断，用旗舰模型。
-MODEL_BY_SECTION = {
-    "优化建议": "flagship",
+# 分档：前六段吃检索与抽取，用轻量；建议段下判断，用旗舰。
+MODEL_BY_SECTION: dict[str, str] = {
+    "优化建议": FLAGSHIP_MODEL,
 }
 
 TARGET_COST_YUAN = 5.0
 TARGET_SECONDS = 300
 
 
-def build_ledger(profile: dict[str, dict[str, int]]) -> CalibrationLedger:
-    ledger = CalibrationLedger(DEFAULT_PRICES)
+def build_ledger(
+    profile: dict[str, dict[str, int]],
+    prices: dict[str, Price],
+) -> CalibrationLedger:
+    ledger = CalibrationLedger(prices)
     for section, spec in profile.items():
-        model = MODEL_BY_SECTION.get(section, "light")
+        model = MODEL_BY_SECTION.get(section, LIGHT_MODEL)
         for _ in range(spec["calls"]):
             ledger.record(
                 Call(
@@ -105,31 +120,38 @@ def verdict(report_cost: float, report_ms: int) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="标定实验")
     parser.add_argument("--dry-run", action="store_true", help="用假设画像算账，不联网")
+    parser.add_argument("--offpeak", action="store_true", help="按空闲时段半价计算")
     parser.add_argument("--run", action="store_true", help="真实跑一次（未实现）")
     args = parser.parse_args()
 
     if args.run:
-        print("真实运行尚未实现。需要先确定：① 轻量/旗舰模型具体型号与报价（写进 .env）")
-        print("② 检索与接口的调用路径（05/06 两片未做）。当前请用 --dry-run。")
+        print("真实运行尚未实现，依赖两件未完成的事：")
+        print("  ① 检索与接口的调用路径（issue 05 / 06 未做）")
+        print("  ② .env 里填 LLM_LIGHT_MODEL / LLM_FLAGSHIP_MODEL 与对应 API Key")
+        print("当前请用 --dry-run。")
         return 1
 
     if not args.dry_run:
         parser.print_help()
         return 2
 
+    prices = OFFPEAK_PRICES if args.offpeak else PEAK_PRICES
+    pricing_note = "空闲时段价（工作日 9-12、14-18 之外）" if args.offpeak else "高峰时段价"
     print("# 标定：三档画像的成本与耗时\n")
-    print("> 单价为占位值，替换成真实报价后结论才有效。\n")
+    print(f"> 单价取自 DeepSeek 官方价目表，按{pricing_note}，只计缓存未命中。\n")
 
     for name, profile in PROFILES.items():
-        ledger = build_ledger(profile)
+        ledger = build_ledger(profile, prices)
         report = ledger.report()
         print(f"## {name} 档\n")
         print(report.to_markdown())
         print()
         print(f"结论：{verdict(report.total_cost, report.total_elapsed_ms)}")
         print()
-        print("以上为串行耗时。若检索阶段并行度 4，耗时约 "
-              f"{report.total_elapsed_ms / 1000 / 4:.0f} 秒。\n")
+        print(
+            "以上为串行耗时。若检索阶段并行度 4，耗时约 "
+            f"{report.total_elapsed_ms / 1000 / 4:.0f} 秒。\n"
+        )
 
     return 0
 
