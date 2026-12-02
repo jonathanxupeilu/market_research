@@ -30,9 +30,16 @@ pythonpath = ["src"]
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+# .scratch 是临时试探脚本，不是交付代码。不排除的话，
+# 每次探接口都会让 ruff 红一片，真正的问题反而看不见。
+extend-exclude = [".scratch"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# 这个文件里大半是 CSS 与 JS 字符串，按 100 列折开只会更难读。
+"src/market_research/render/html.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.10"

@@ -343,7 +343,7 @@ def test_bad_cell_is_downgraded_while_good_cells_survive() -> None:
 
     bad = layer.cell("行业趋势")
     assert bad is not None and bad.status == "无公开信息"
-    assert "自动校验未通过" in bad.note, "降级必须写出原因，不能静默丢"
+    assert "已整节弃用" in bad.note, "降级必须写出原因，不能静默丢"
 
     good = layer.cell("供应商议价能力")
     assert good is not None and good.status == "有结论"

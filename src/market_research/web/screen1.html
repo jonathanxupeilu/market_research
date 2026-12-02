@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>贴一条 JD · 公司与行业理解报告</title>
+<style>
+:root{
+  --bg:#06070a;--ink:#e9eef7;--body:#cfd8e6;--dim:#98a3b6;--mute:#5d6879;
+  --line:rgba(255,255,255,.075);--line2:rgba(255,255,255,.16);
+  --acc:#3ee0b8;--acc2:#6b9bff;--warm:#f2c46b;
+  --panel:linear-gradient(180deg,rgba(255,255,255,.032),rgba(255,255,255,.006));
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"JetBrains Mono","Cascadia Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.8 var(--sans);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:rgba(62,224,184,.28)}
+button{font:inherit;color:inherit;background:none;border:none;padding:0;cursor:pointer}
+input,textarea{font:inherit;color:inherit}
+
+.bg{position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(900px 520px at 14% -14%,rgba(62,224,184,.13),transparent 62%),
+             radial-gradient(760px 460px at 90% 2%,rgba(107,155,255,.10),transparent 64%),
+             var(--bg)}
+.bg::after{content:"";position:absolute;inset:0;
+  background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);
+  background-size:68px 68px;
+  -webkit-mask-image:radial-gradient(ellipse 70% 52% at 50% 0%,#000 24%,transparent 78%);
+  mask-image:radial-gradient(ellipse 70% 52% at 50% 0%,#000 24%,transparent 78%)}
+
+.wrap{max-width:1240px;margin:0 auto;padding:0 30px}
+
+/* 顶栏 */
+.top{position:sticky;top:0;z-index:40;border-bottom:1px solid var(--line);
+  background:rgba(6,7,10,.74);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.top-in{display:flex;align-items:center;justify-content:space-between;gap:24px;height:54px}
+.brand{display:flex;align-items:center;gap:9px;font:500 11.5px/1 var(--mono);
+  letter-spacing:.12em;color:var(--mute);white-space:nowrap}
+.brand b{color:var(--ink);font-weight:600}
+.brand i{width:5px;height:5px;border-radius:50%;background:var(--acc);
+  box-shadow:0 0 10px var(--acc);display:inline-block}
+.steps{display:flex;align-items:center;gap:0;list-style:none;margin:0;padding:0}
+.steps li{display:flex;align-items:center;gap:7px;font:400 12px/1 var(--mono);
+  color:var(--mute);padding:0 14px;position:relative;white-space:nowrap}
+.steps li+li::before{content:"";position:absolute;left:0;top:50%;width:1px;height:11px;
+  background:var(--line2);transform:translateY(-50%)}
+.steps em{font-style:normal;font-size:9.5px;letter-spacing:.1em;opacity:.75}
+.steps li.on{color:var(--ink)}
+.steps li.on em{color:var(--acc);opacity:1}
+.steps li.done{color:var(--dim)}
+.steps li.done em{color:var(--acc);opacity:1}
+
+/* 标题区 */
+.lede{padding:62px 0 0}
+.eyebrow{display:flex;align-items:center;gap:9px;margin:0 0 20px;
+  font:500 10px/1 var(--mono);letter-spacing:.18em;color:var(--mute);text-transform:uppercase}
+.eyebrow i{width:22px;height:1px;background:var(--acc);display:inline-block}
+h1{margin:0;font:600 40px/1.22 var(--sans);letter-spacing:-.022em;color:var(--ink)}
+.sub{margin:16px 0 0;max-width:620px;font:400 14.5px/1.85 var(--sans);color:var(--dim)}
+.sub b{color:var(--body);font-weight:500}
+
+/* 两栏 */
+.grid{display:grid;grid-template-columns:1.06fr .94fr;gap:18px;margin:38px 0 0}
+.pane{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);
+  border-radius:14px;padding:20px}
+.pane-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.pane-h .k{font:500 9.5px/1 var(--mono);letter-spacing:.16em;color:var(--mute);
+  text-transform:uppercase}
+.pane-h .hint{font:400 11px/1 var(--mono);color:var(--mute)}
+
+textarea{width:100%;height:372px;flex:1;min-height:300px;resize:none;border:1px solid var(--line);
+  border-radius:10px;background:rgba(255,255,255,.018);padding:16px 17px;
+  font:400 13.5px/1.9 var(--sans);color:var(--body);outline:none;transition:border-color .2s}
+textarea::placeholder{color:var(--mute);opacity:.8}
+textarea:focus{border-color:rgba(62,224,184,.42);background:rgba(62,224,184,.03)}
+
+.tools{display:flex;align-items:center;gap:10px;margin-top:14px}
+.gap{flex:1}
+.ghost{font:400 12px/1 var(--sans);color:var(--dim);border:1px solid var(--line2);
+  border-radius:8px;padding:9px 13px;transition:color .2s,border-color .2s}
+.ghost:hover{color:var(--ink);border-color:rgba(255,255,255,.3)}
+.go{display:inline-flex;align-items:center;gap:9px;background:var(--acc);color:#04140f;
+  font:600 13px/1 var(--sans);border-radius:8px;padding:11px 17px;
+  transition:transform .18s,box-shadow .2s,opacity .2s}
+.go:hover{transform:translateY(-1px);box-shadow:0 8px 22px rgba(62,224,184,.22)}
+.go[disabled]{opacity:.45;cursor:default;transform:none;box-shadow:none}
+.go .ar{font-family:var(--mono);font-size:14px}
+
+/* 右侧：结果 */
+.pane.out{min-height:474px}
+.empty{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;min-height:420px}
+.ph{display:flex;flex-direction:column;gap:9px;width:172px;margin-bottom:22px}
+.ph span{height:7px;border-radius:4px;background:rgba(255,255,255,.055)}
+.ph span:nth-child(1){width:52%;background:rgba(62,224,184,.16)}
+.ph span:nth-child(2){width:100%}
+.ph span:nth-child(3){width:72%}
+.empty p{margin:0;font:400 12.5px/1.9 var(--sans);color:var(--mute)}
+
+/* 加载 */
+.load{display:flex;flex:1;flex-direction:column;justify-content:center;min-height:420px;gap:0}
+.load .bar{height:1px;background:var(--line2);position:relative;overflow:hidden;margin:0 0 26px}
+.load .bar::after{content:"";position:absolute;inset:0;width:38%;background:var(--acc);
+  animation:sweep 1.15s cubic-bezier(.5,0,.5,1) infinite}
+@keyframes sweep{0%{transform:translateX(-100%)}100%{transform:translateX(320%)}}
+.load ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:13px}
+.load li{display:flex;align-items:center;gap:10px;font:400 12.5px/1 var(--sans);
+  color:var(--mute);transition:color .3s}
+.load li .dot{width:5px;height:5px;border-radius:50%;background:var(--line2);
+  transition:background .3s,box-shadow .3s;flex:none}
+.load li.on{color:var(--body)}
+.load li.on .dot{background:var(--acc);box-shadow:0 0 9px rgba(62,224,184,.75)}
+
+/* 结果内容 */
+.res{animation:rise .38s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.res-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  padding-bottom:13px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.res-top .t{font:500 10px/1 var(--mono);letter-spacing:.16em;color:var(--mute);
+  text-transform:uppercase}
+.res-top .tm{font:400 10.5px/1 var(--mono);color:var(--mute)}
+
+.fld-row{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:12px;
+  padding:9px 0;border-bottom:1px solid rgba(255,255,255,.045)}
+.fld-row>.k{font:400 11px/1 var(--mono);letter-spacing:.06em;color:var(--mute)}
+.fld{width:100%;background:none;border:none;border-bottom:1px dashed transparent;
+  padding:2px 0;font:500 14px/1.6 var(--sans);color:var(--ink);outline:none;
+  transition:border-color .2s}
+.fld:hover{border-bottom-color:rgba(255,255,255,.18)}
+.fld:focus{border-bottom-color:var(--acc)}
+.fld.blank{color:var(--mute)}
+
+.note{margin:10px 0 0;font:400 11px/1.75 var(--sans);color:var(--dim)}
+.note b{color:var(--warm);font-weight:600;margin-right:4px}
+
+.blk{margin-top:20px}
+.blk-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.blk-h .k{font:500 9.5px/1 var(--mono);letter-spacing:.16em;color:var(--mute);
+  text-transform:uppercase}
+.blk-h .c{font:400 10.5px/1 var(--mono);color:var(--mute)}
+.blk-h .c.miss{color:rgba(242,196,107,.85)}
+.lis{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.lis li{display:grid;grid-template-columns:24px 1fr;align-items:baseline;gap:8px;padding:7px 0;
+  border-top:1px solid rgba(255,255,255,.04)}
+.lis li:first-child{border-top:none}
+.lis .n{font:400 10px/1 var(--mono);color:var(--mute);letter-spacing:.04em}
+.lis input{width:100%;background:none;border:none;padding:0;outline:none;
+  font:400 13px/1.8 var(--sans);color:var(--body);transition:color .2s}
+.lis input:focus{color:var(--ink)}
+
+.warn{margin-top:18px;padding:11px 13px;border-radius:9px;
+  border:1px solid rgba(242,196,107,.24);background:rgba(242,196,107,.05);
+  font:400 12px/1.75 var(--sans);color:rgba(242,196,107,.92)}
+.warn b{font-weight:600;color:var(--warm)}
+
+.next{margin-top:22px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.next .said{font:400 11px/1.6 var(--mono);color:var(--mute)}
+.next .said em{font-style:normal;color:var(--warm)}
+.go2{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);
+  border-radius:8px;padding:10px 15px;font:500 12.5px/1 var(--sans);color:var(--dim);
+  transition:color .2s,border-color .2s,background .2s}
+.go2:hover:not([disabled]){color:var(--ink);border-color:rgba(62,224,184,.45);
+  background:rgba(62,224,184,.06)}
+.go2[disabled]{opacity:.4;cursor:default}
+
+.err{margin:0;padding:14px 16px;border-radius:9px;border:1px solid rgba(255,120,110,.28);
+  background:rgba(255,120,110,.05);font:400 12.5px/1.8 var(--sans);color:#ff9c94}
+.err b{display:block;margin-bottom:5px;font-weight:600;color:#ffb3ac}
+.err code{font:400 11.5px/1.7 var(--mono);color:#d9a29c}
+
+.foot{margin:44px 0 60px;font:400 11px/1.8 var(--mono);color:var(--mute)}
+.foot a{color:var(--dim);text-decoration:none;border-bottom:1px solid var(--line2)}
+
+@media (max-width:880px){
+  .grid{grid-template-columns:1fr}
+  h1{font-size:31px}
+  .steps li{padding:0 9px}
+  .steps li span{display:none}
+  .top-in{gap:12px}
+}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand"><i></i><b>BRIEF</b><span>/ 公司与行业理解</span></div>
+    <ol class="steps">
+      <li class="on"><em>01</em><span>贴 JD</span></li>
+      <li><em>02</em><span>定问题</span></li>
+      <li><em>03</em><span>看报告</span></li>
+    </ol>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="lede">
+    <p class="eyebrow"><i></i>STEP 01 — 把招聘要求读成结构</p>
+    <h1>先给我一条招聘要求。</h1>
+    <p class="sub">贴 JD 原文，或一个招聘页链接。模型只做一件事：抽出<b>公司、行业、岗位、职责、要求</b>。
+      它不许补内容 —— 没写到的地方就留空，留空会在后面两步被标出来，而不是被编出来。</p>
+  </section>
+
+  <section class="grid">
+    <div class="pane">
+      <div class="pane-h">
+        <span class="k">输入 / JD 原文或链接</span>
+        <span class="hint" id="count">0 字</span>
+      </div>
+      <textarea id="jd" spellcheck="false" placeholder="把招聘页正文粘到这里…
+
+也可以只贴一行链接，服务端会去抓；抓不到会告诉你哪一步被挡了，而不是假装成功。"></textarea>
+      <div class="tools">
+        <button class="ghost" id="sample" type="button">用样本试一下</button>
+        <span class="gap"></span>
+        <button class="go" id="run" type="button">解析这份 JD <span class="ar">→</span></button>
+      </div>
+    </div>
+
+    <div class="pane out" id="out">
+      <div class="empty">
+        <div class="ph"><span></span><span></span><span></span></div>
+        <p>解析结果会出现在这里。<br>先贴 JD，或点左边的「用样本试一下」。</p>
+      </div>
+    </div>
+  </section>
+
+  <p class="foot">模型：抽取用一次调用 · 不做常识补全 · 解析结果可逐字改，改了以你为准</p>
+</main>
+
+<script>
+(function(){
+  var $ = function(s){ return document.querySelector(s); };
+  var jd = $('#jd'), count = $('#count'), runBtn = $('#run'), sampleBtn = $('#sample'), out = $('#out');
+  var state = { draft: null, seconds: 0 };
+
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  function words(){
+    var n = jd.value.replace(/\s/g, '').length;
+    count.textContent = n ? n + ' 字' : '0 字';
+  }
+  jd.addEventListener('input', words);
+  jd.addEventListener('keydown', function(e){
+    if((e.metaKey || e.ctrlKey) && e.key === 'Enter'){ e.preventDefault(); parse(); }
+  });
+
+  // 全部塞在一行又像链接，才当链接处理；正文里出现链接不该被误判。
+  function looksLikeUrl(text){
+    var t = text.trim();
+    return /^https?:\/\/\S+$/.test(t);
+  }
+
+  function loading(){
+    out.innerHTML = '<div class="load">'
+      + '<div class="bar"></div>'
+      + '<ul>'
+      + '<li class="on" data-s="0"><span class="dot"></span>读正文，切掉招聘站的导航与推荐位</li>'
+      + '<li data-s="1"><span class="dot"></span>抽字段：公司 / 行业 / 岗位</li>'
+      + '<li data-s="2"><span class="dot"></span>对齐职责与要求，没写到的留空</li>'
+      + '</ul></div>';
+    var steps = out.querySelectorAll('.load li');
+    var i = 0;
+    return setInterval(function(){
+      if(i < steps.length - 1){
+        steps[i].classList.remove('on');
+        i++;
+        steps[i].classList.add('on');
+      }
+    }, 1500);
+  }
+
+  async function parse(){
+    var text = jd.value.trim();
+    if(!text){
+      out.innerHTML = '<div class="empty"><p>还什么都没有。<br>贴一段 JD，或者点「用样本试一下」。</p></div>';
+      return;
+    }
+    runBtn.disabled = true;
+    runBtn.innerHTML = '解析中…';
+    var timer = loading();
+    var started = Date.now();
+
+    try{
+      var res = await fetch('/api/parse', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ text: text, kind: looksLikeUrl(text) ? 'url' : 'text' })
+      });
+      var data = await res.json();
+      clearInterval(timer);
+      if(!res.ok || !data.ok){
+        fail(data.reason || '解析失败', data.hint || '');
+        return;
+      }
+      state.draft = data.draft;
+      state.seconds = data.seconds || ((Date.now() - started) / 1000);
+      render();
+      remember();
+    }catch(err){
+      clearInterval(timer);
+      fail('连不上本机服务', '确认 python scripts/demo.py 还开着，再点一次。');
+    }finally{
+      runBtn.disabled = false;
+      runBtn.innerHTML = '解析这份 JD <span class="ar">→</span>';
+    }
+  }
+
+  function fail(reason, hint){
+    out.innerHTML = '<div class="empty" style="justify-content:center">'
+      + '<p class="err" style="max-width:340px;text-align:left"><b>' + esc(reason) + '</b>'
+      + esc(hint) + '</p></div>';
+  }
+
+  function render(){
+    var d = state.draft;
+    var missing = d.missing || [];
+    var industryLikeCategory = /[\/／]|制造|研发|互联网|计算机/.test(d.industry || '');
+
+    var heads = [
+      ['公司', 'company', d.company],
+      ['行业', 'industry', d.industry],
+      ['岗位', 'position', d.position]
+    ].map(function(row){
+      var blank = !row[2];
+      return '<div class="fld-row"><span class="k">' + row[0] + '</span>'
+        + '<input class="fld' + (blank ? ' blank' : '') + '" data-f="' + row[1] + '" '
+        + 'value="' + esc(row[2] || '') + '" placeholder="没读到，手动填"></div>';
+    }).join('');
+
+    var industryNote = industryLikeCategory
+      ? '<p class="note"><b>↑</b> 这是招聘站的分类，不是能检索的行业词。第二步会让你确认成一句可查的话。</p>'
+      : '';
+
+    var companyNote = (d.company_norm && d.company_norm !== d.company)
+      ? '<p class="note"><b>↑</b> 检索时用「' + esc(d.company_norm)
+        + '」，括号里是工商全称，不参与检索。</p>'
+      : '';
+
+    var resp = (d.responsibilities || []).map(function(t, i){
+      return '<li><span class="n">' + String(i + 1).padStart(2, '0') + '</span>'
+        + '<input data-r="' + i + '" value="' + esc(t) + '"></li>';
+    }).join('');
+
+    var req = (d.requirements || []).map(function(t, i){
+      return '<li><span class="n">' + String(i + 1).padStart(2, '0') + '</span>'
+        + '<input data-q="' + i + '" value="' + esc(t) + '"></li>';
+    }).join('');
+
+    var warn = missing.length
+      ? '<div class="warn"><b>没读到：</b>' + esc(missing.join('、'))
+        + '。这两块在报告里会标成「无公开信息」或直接略过，不会替它们编内容。</div>'
+      : '';
+
+    out.innerHTML = '<div class="res">'
+      + '<div class="res-top"><span class="t">解析结果</span>'
+      + '<span class="tm">' + state.seconds.toFixed(1) + ' s · 一次调用</span></div>'
+      + heads + companyNote + industryNote
+      + '<div class="blk"><div class="blk-h"><span class="k">岗位职责</span>'
+      + '<span class="c">' + (d.responsibilities || []).length + ' 条</span></div>'
+      + (resp ? '<ul class="lis">' + resp + '</ul>' : '<p class="note">没读到职责条目。</p>')
+      + '</div>'
+      + '<div class="blk"><div class="blk-h"><span class="k">任职要求</span>'
+      + '<span class="c' + ((d.requirements || []).length ? '' : ' miss') + '">'
+      + (d.requirements || []).length + ' 条</span></div>'
+      + (req ? '<ul class="lis">' + req + '</ul>' : '<p class="note"><b>!</b> 没读到（JD 常在这一段被登录墙截断）。</p>')
+      + '</div>'
+      + warn
+      + '<div class="next"><span class="said">下一步：把职责变成 5–8 个必答问题</span>'
+      + '<button class="go2" id="next" type="button"'
+      + ((d.responsibilities || []).length ? '' : ' disabled') + '>定必答问题 →</button></div>'
+      + '</div>';
+
+    // 字段一律可改：模型认错公司名是常态，人工改回来比重新解析便宜。
+    out.querySelectorAll('.fld').forEach(function(el){
+      el.addEventListener('input', function(){
+        state.draft[el.dataset.f] = el.value;
+        el.classList.toggle('blank', !el.value.trim());
+      });
+    });
+    out.querySelectorAll('[data-r]').forEach(function(el){
+      el.addEventListener('input', function(){
+        state.draft.responsibilities[+el.dataset.r] = el.value;
+      });
+    });
+    out.querySelectorAll('[data-q]').forEach(function(el){
+      el.addEventListener('input', function(){
+        state.draft.requirements[+el.dataset.q] = el.value;
+      });
+    });
+
+    // 草案存在浏览器里交给下一屏。不走 URL：一份 JD 正文几百字，
+    // 塞进地址栏会又丑又容易截断。
+    var next = $('#next');
+    if(next) next.addEventListener('click', function(){
+      remember();
+      sessionStorage.setItem('brief.draft', JSON.stringify(state.draft));
+      location.href = '/screen2';
+    });
+  }
+
+  // 从屏 2 点「01 贴 JD」回来时，这一屏不该是空的：重贴一遍 JD、再花一次解析钱，
+  // 只因为想改一个字，这不合理。所以把 JD 原文和上一次的解析结果一起留在浏览器里。
+  function remember(){
+    try{
+      sessionStorage.setItem('brief.last', JSON.stringify({
+        jd: jd.value, draft: state.draft, seconds: state.seconds
+      }));
+    }catch(e){}
+  }
+
+  function recall(){
+    var saved = null;
+    try{ saved = JSON.parse(sessionStorage.getItem('brief.last') || 'null'); }catch(e){ saved = null; }
+    if(!saved || !saved.draft) return;
+    jd.value = saved.jd || '';
+    words();
+    state.draft = saved.draft;
+    state.seconds = saved.seconds || 0;
+    render();
+  }
+
+  sampleBtn.addEventListener('click', async function(){
+    sampleBtn.disabled = true;
+    try{
+      var res = await fetch('/api/sample');
+      var data = await res.json();
+      jd.value = data.text;
+      words();
+      parse();
+    }catch(err){
+      fail('样本读不到', '文件在 docs/samples/ 下，检查目录。');
+    }finally{
+      sampleBtn.disabled = false;
+    }
+  });
+
+  runBtn.addEventListener('click', parse);
+
+  // ?auto=1：打开就载入样本并解析。截图核对用，也省掉演示时手点的那一下。
+  if(new URLSearchParams(location.search).get('auto') === '1'){
+    sampleBtn.click();
+  }else{
+    recall();
+  }
+})();
+</script>
+</body>
+</html>

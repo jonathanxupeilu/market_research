@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>定必答问题 · 公司与行业理解报告</title>
+<style>
+:root{
+  --bg:#06070a;--ink:#e9eef7;--body:#cfd8e6;--dim:#98a3b6;--mute:#5d6879;
+  --line:rgba(255,255,255,.075);--line2:rgba(255,255,255,.16);
+  --acc:#3ee0b8;--acc2:#6b9bff;--warm:#f2c46b;
+  --panel:linear-gradient(180deg,rgba(255,255,255,.032),rgba(255,255,255,.006));
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"JetBrains Mono","Cascadia Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.8 var(--sans);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;padding-bottom:96px}
+::selection{background:rgba(62,224,184,.28)}
+button{font:inherit;color:inherit;background:none;border:none;padding:0;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+
+.bg{position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(900px 520px at 14% -14%,rgba(62,224,184,.12),transparent 62%),
+             radial-gradient(760px 460px at 90% 2%,rgba(107,155,255,.09),transparent 64%),
+             var(--bg)}
+.bg::after{content:"";position:absolute;inset:0;
+  background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);
+  background-size:68px 68px;
+  -webkit-mask-image:radial-gradient(ellipse 70% 52% at 50% 0%,#000 24%,transparent 78%);
+  mask-image:radial-gradient(ellipse 70% 52% at 50% 0%,#000 24%,transparent 78%)}
+
+.wrap{max-width:1180px;margin:0 auto;padding:0 30px}
+
+/* 顶栏 */
+.top{position:sticky;top:0;z-index:40;border-bottom:1px solid var(--line);
+  background:rgba(6,7,10,.74);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.top-in{display:flex;align-items:center;justify-content:space-between;gap:24px;height:54px}
+.brand{display:flex;align-items:center;gap:9px;font:500 11.5px/1 var(--mono);
+  letter-spacing:.12em;color:var(--mute);white-space:nowrap}
+.brand b{color:var(--ink);font-weight:600}
+.brand i{width:5px;height:5px;border-radius:50%;background:var(--acc);
+  box-shadow:0 0 10px var(--acc);display:inline-block}
+.steps{display:flex;align-items:center;list-style:none;margin:0;padding:0}
+.steps li{display:flex;align-items:center;gap:7px;font:400 12px/1 var(--mono);
+  color:var(--mute);padding:0 14px;position:relative;white-space:nowrap}
+.steps li+li::before{content:"";position:absolute;left:0;top:50%;width:1px;height:11px;
+  background:var(--line2);transform:translateY(-50%)}
+.steps em{font-style:normal;font-size:9.5px;letter-spacing:.1em;opacity:.75}
+.steps li.on{color:var(--ink)}
+.steps li.on em,.steps li.done em{color:var(--acc);opacity:1}
+.steps li.done{color:var(--dim)}
+.steps a{color:inherit;text-decoration:none}
+
+/* 标题 */
+.lede{padding:52px 0 0}
+.eyebrow{display:flex;align-items:center;gap:9px;margin:0 0 18px;
+  font:500 10px/1 var(--mono);letter-spacing:.18em;color:var(--mute);text-transform:uppercase}
+.eyebrow i{width:22px;height:1px;background:var(--acc);display:inline-block}
+h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink)}
+.sub{margin:14px 0 0;max-width:660px;font:400 14px/1.85 var(--sans);color:var(--dim)}
+.sub b{color:var(--body);font-weight:500}
+.ctx{margin:16px 0 0;font:400 11px/1.7 var(--mono);color:var(--mute)}
+.ctx b{color:var(--dim);font-weight:400}
+
+/* 区块 */
+.blk{margin:44px 0 0}
+.blk-h{display:flex;align-items:baseline;gap:12px;margin-bottom:13px}
+.blk-h .num{font:500 10px/1 var(--mono);letter-spacing:.14em;color:var(--acc);
+  border:1px solid rgba(62,224,184,.3);border-radius:5px;padding:4px 6px;flex:none;
+  position:relative;top:-1px}
+.blk-h h2{margin:0;font:600 17px/1.4 var(--sans);color:var(--ink);letter-spacing:-.01em}
+.blk-h .sub2{font:400 11.5px/1 var(--sans);color:var(--mute)}
+.blk-h .sp{flex:1}
+.blk-h button{font:400 11.5px/1 var(--sans);color:var(--dim);border:1px solid var(--line2);
+  border-radius:7px;padding:8px 11px;transition:color .2s,border-color .2s;white-space:nowrap}
+.blk-h button:hover{color:var(--ink);border-color:rgba(255,255,255,.3)}
+.blk-h button[disabled]{opacity:.4;cursor:default}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:6px 20px}
+
+/* A 检索对象 */
+/* 输入框不让它撑满整行：撑满了，右边的状态标记就飘到屏幕边缘，
+   和它在标注的那个值离得远，读的人对不上号。 */
+.row{display:grid;grid-template-columns:56px minmax(180px,340px) auto;align-items:center;
+  gap:14px;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.row:last-of-type{border-bottom:none}
+.row label{font:400 11px/1 var(--mono);letter-spacing:.06em;color:var(--mute)}
+.row input{width:100%;background:none;border:none;border-bottom:1px dashed transparent;
+  padding:2px 0;font:500 14.5px/1.6 var(--sans);color:var(--ink);outline:none;transition:border-color .2s}
+.row input:focus{border-bottom-color:var(--acc)}
+.flag{display:inline-flex;align-items:center;gap:5px;font:400 10.5px/1 var(--mono);
+  color:var(--warm);white-space:nowrap}
+.flag::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+.flag.ok{color:var(--acc)}
+.tip{margin:0;padding:12px 0 14px;font:400 11.5px/1.75 var(--sans);color:var(--dim)}
+.tip b{color:var(--warm);font-weight:500}
+.tip.hide{display:none}
+
+/* B 问题 */
+.qlist{display:flex;flex-direction:column}
+.q{display:grid;grid-template-columns:26px 1fr auto 24px;align-items:center;gap:10px;
+  padding:11px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.q:last-child{border-bottom:none}
+.q .n{font:400 10px/1 var(--mono);color:var(--mute)}
+.q input{width:100%;background:none;border:none;padding:2px 0;outline:none;
+  font:400 14px/1.75 var(--sans);color:var(--body);transition:color .2s}
+.q input:focus{color:var(--ink)}
+.q .drv{font:400 10.5px/1 var(--mono);color:var(--mute);white-space:nowrap;cursor:help}
+.q .drv.generic{opacity:.6}
+.q .del{width:22px;height:22px;border-radius:5px;color:var(--mute);font:400 15px/1 var(--mono);
+  display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .18s,color .18s}
+.q:hover .del{opacity:1}
+.q .del:hover{color:#ff9c94;background:rgba(255,120,110,.1)}
+.qadd{display:flex;align-items:center;justify-content:space-between;padding:12px 0;
+  border-top:1px solid rgba(255,255,255,.05)}
+.qadd button{font:400 12px/1 var(--sans);color:var(--acc);opacity:.9}
+.qadd button:hover{opacity:1}
+.qadd button[disabled]{color:var(--mute);opacity:.5;cursor:default}
+.qadd .left{font:400 10.5px/1 var(--mono);color:var(--mute)}
+
+.skel{padding:6px 0}
+.skel div{height:11px;border-radius:5px;margin:14px 0;
+  background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.1),rgba(255,255,255,.05));
+  background-size:200% 100%;animation:sh 1.3s linear infinite}
+@keyframes sh{0%{background-position:200% 0}100%{background-position:-100% 0}}
+
+/* C 可选 */
+.fold{background:var(--panel);border:1px solid var(--line);border-radius:13px;
+  padding:0 20px;margin-bottom:12px}
+.fold summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;
+  padding:16px 0;outline:none}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary .ar{font:400 10px/1 var(--mono);color:var(--mute);transition:transform .22s;
+  display:inline-block}
+.fold[open] summary .ar{transform:rotate(90deg)}
+.fold summary .t{font:500 14px/1.4 var(--sans);color:var(--ink)}
+.fold summary .d{font:400 11px/1.4 var(--sans);color:var(--mute)}
+.fold summary .chk{margin-left:auto;font:400 10.5px/1 var(--mono);color:var(--mute)}
+.fold summary .chk.on{color:var(--acc)}
+.fold-b{padding:4px 0 20px;border-top:1px solid rgba(255,255,255,.05);margin-top:0}
+
+.fg{margin:16px 0 0}
+.fg label{display:block;font:400 10.5px/1 var(--mono);letter-spacing:.08em;color:var(--mute);
+  margin-bottom:8px;text-transform:uppercase}
+.fg textarea{width:100%;min-height:64px;resize:vertical;background:rgba(255,255,255,.02);
+  border:1px solid var(--line);border-radius:8px;padding:11px 13px;
+  font:400 13px/1.8 var(--sans);color:var(--body);outline:none;transition:border-color .2s}
+.fg textarea:focus{border-color:rgba(62,224,184,.4)}
+.fg input{width:100%;background:rgba(255,255,255,.02);border:1px solid var(--line);
+  border-radius:8px;padding:10px 13px;font:400 13px/1.6 var(--sans);color:var(--body);outline:none;
+  transition:border-color .2s}
+.fg input:focus{border-color:rgba(62,224,184,.4)}
+
+.sup{display:grid;grid-template-columns:26px 1fr 1fr 84px;gap:8px;align-items:center;margin:10px 0 0}
+.sup .n{font:400 10px/1 var(--mono);color:var(--mute)}
+.sup input{width:100%;background:rgba(255,255,255,.02);border:1px solid var(--line);
+  border-radius:7px;padding:9px 11px;font:400 12.5px/1.6 var(--sans);color:var(--body);outline:none}
+.sup select{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:7px;
+  padding:9px 6px;font:400 12px/1.4 var(--sans);color:var(--dim);outline:none}
+.sup input:focus,.sup select:focus{border-color:rgba(62,224,184,.4)}
+
+.hintline{margin:14px 0 0;font:400 11px/1.7 var(--sans);color:var(--mute)}
+.hintline b{color:var(--warm);font-weight:500}
+.cb{display:inline-flex;align-items:center;gap:7px;margin-top:10px;
+  font:400 11.5px/1 var(--sans);color:var(--dim);cursor:pointer}
+.cb input{width:auto;accent-color:#3ee0b8;margin:0}
+
+/* 底栏 */
+.actionbar{position:fixed;left:0;right:0;bottom:0;z-index:50;
+  border-top:1px solid var(--line2);background:rgba(6,7,10,.92);
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.actionbar .in{max-width:1180px;margin:0 auto;padding:14px 30px;display:flex;
+  align-items:center;justify-content:space-between;gap:20px}
+.stat{font:400 11.5px/1.6 var(--sans);color:var(--mute);min-width:0}
+.stat b{color:var(--dim);font-weight:500}
+.stat .w{color:var(--warm)}
+.go{display:inline-flex;align-items:center;gap:10px;background:var(--acc);color:#04140f;
+  font:600 13.5px/1 var(--sans);border-radius:8px;padding:13px 20px;white-space:nowrap;
+  transition:transform .18s,box-shadow .2s,opacity .2s}
+.go:hover:not([disabled]){transform:translateY(-1px);box-shadow:0 8px 22px rgba(62,224,184,.22)}
+.go[disabled]{opacity:.45;cursor:default;transform:none;box-shadow:none}
+/* 缺东西时按钮不是禁用的，是「按了会把你带到该改的那一格」——
+   灰掉但还能按，光标和提示都说明这不是坏了 */
+.go.blocked{background:rgba(255,255,255,.09);color:var(--dim);cursor:pointer}
+.go.blocked:hover{background:rgba(255,255,255,.14)}
+.stat .why{color:var(--warm);margin-right:6px}
+@keyframes deny{
+  0%,100%{outline:2px solid rgba(242,196,107,0);outline-offset:3px}
+  18%,62%{outline:2px solid rgba(242,196,107,.8);outline-offset:3px}
+}
+/* 用 outline 不用 box-shadow：输入框是透明底、没有圆角盒，阴影会糊在网格线上 */
+.deny{animation:deny 1.7s ease-out;border-radius:4px}
+.go .ar{font-family:var(--mono);font-size:15px}
+
+/* 运行日志 */
+.logs{position:fixed;left:0;right:0;bottom:0;z-index:60;transform:translateY(100%);
+  transition:transform .32s cubic-bezier(.4,0,.2,1);background:#040507;
+  border-top:1px solid rgba(62,224,184,.28)}
+.logs.on{transform:none}
+.logs-in{max-width:1180px;margin:0 auto;padding:16px 30px 22px}
+.logs-h{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}
+.logs-h .t{font:500 10px/1 var(--mono);letter-spacing:.16em;color:var(--acc);
+  text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.logs-h .t i{width:6px;height:6px;border-radius:50%;background:var(--acc);
+  animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.logs-h .t.done i{animation:none;background:var(--acc)}
+.logs-h .t.fail i{animation:none;background:#ff7a70}
+#logbody{margin:0;max-height:190px;overflow:auto;font:400 11.5px/1.85 var(--mono);
+  color:var(--dim);white-space:pre-wrap;word-break:break-word}
+#logbody .ln{display:block}
+#logbody .ln:last-child{color:var(--ink)}
+#logbody .ln.err{color:#ff9c94}
+.logs-f{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.logs-f .m{font:400 11px/1.6 var(--mono);color:var(--mute)}
+
+.empty{max-width:520px;margin:90px auto;text-align:center}
+.empty h2{margin:0 0 10px;font:600 20px/1.5 var(--sans)}
+.empty p{margin:0 0 22px;font:400 13px/1.8 var(--sans);color:var(--dim)}
+.empty a{display:inline-block;border:1px solid var(--line2);border-radius:8px;
+  padding:11px 16px;font:500 12.5px/1 var(--sans);color:var(--ink);text-decoration:none}
+
+@media (max-width:860px){
+  h1{font-size:27px}
+  .sup{grid-template-columns:24px 1fr;grid-auto-rows:auto}
+  .sup select{grid-column:2}
+  .steps li{padding:0 9px}
+  .steps li span{display:none}
+  .row{grid-template-columns:46px 1fr;gap:10px}
+  .flag{grid-column:2;justify-self:start}
+}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand"><i></i><b>BRIEF</b><span>/ 公司与行业理解</span></div>
+    <ol class="steps">
+      <li class="done"><em>01</em><span><a href="/">贴 JD</a></span></li>
+      <li class="on"><em>02</em><span>定问题</span></li>
+      <li><em>03</em><span>看报告</span></li>
+    </ol>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <section class="lede">
+    <p class="eyebrow"><i></i>STEP 02 — 问题定下来，报告的结构就定下来了</p>
+    <h1>报告写什么，取决于你问什么。</h1>
+    <p class="sub">这 7 个问题是从 JD 的职责里长出来的，一个问题对应报告的一段。删一条就少一段，
+      加一条就多一段 —— 但别超过 8 条：再多，每条分到的检索预算就不够支撑一个结论了。</p>
+    <p class="ctx" id="ctx"></p>
+  </section>
+
+  <section class="blk">
+    <div class="blk-h">
+      <span class="num">A</span><h2>检索对象</h2>
+      <span class="sub2">这三个词会直接拿去找材料</span>
+    </div>
+    <div class="panel">
+      <div class="row"><label>公司</label><input id="f-company" placeholder="没读到，手动填"></div>
+      <div class="row"><label>行业</label><input id="f-industry" placeholder="必须能拿去搜"><span class="flag" id="indflag"></span></div>
+      <div class="row"><label>岗位</label><input id="f-position" placeholder="没读到，手动填"></div>
+      <p class="tip" id="indtip"></p>
+    </div>
+  </section>
+
+  <section class="blk">
+    <div class="blk-h">
+      <span class="num">B</span><h2>必答问题</h2>
+      <span class="sub2" id="qmeta"></span>
+      <span class="sp"></span>
+      <button id="regen" type="button">重新生成</button>
+    </div>
+    <div class="panel" id="qpanel"></div>
+  </section>
+
+  <section class="blk" id="c">
+    <div class="blk-h">
+      <span class="num">C</span><h2>你来写的那一块</h2>
+      <span class="sub2">可选 · 不填，报告里就没有产品那一节</span>
+      <span class="sp"></span>
+      <button id="loadsample" type="button">载入示例文案</button>
+    </div>
+
+    <details class="fold" id="fold-product">
+      <summary><span class="ar">▶</span><span class="t">产品判断</span>
+        <span class="d">结论 + 三条支撑，每条标事实还是推断</span>
+        <span class="chk" id="chk-product">未填</span></summary>
+      <div class="fold-b">
+        <p class="hintline">这块查不到公开材料 —— 注册体验、竞品对照、用户访谈都得自己做。
+          所以它是<b>作者判断</b>，不是检索结论。填的时候让每条支撑都挂在具体事实上，别让它变成产品评论。</p>
+        <div class="fg"><label>结论一句</label>
+          <textarea id="p-claim" placeholder="它强在哪、弱在哪，一句话说完。"></textarea></div>
+        <div class="fg"><label>支撑（写三条，每条一句主张 + 一条依据）</label>
+          <div class="sup"><span class="n">01</span>
+            <input id="p-s0-claim" placeholder="主张"><input id="p-s0-ev" placeholder="依据：数据、原话或推理链条">
+            <select id="p-s0-kind"><option>推断</option><option>事实</option></select></div>
+          <div class="sup"><span class="n">02</span>
+            <input id="p-s1-claim" placeholder="主张"><input id="p-s1-ev" placeholder="依据">
+            <select id="p-s1-kind"><option>推断</option><option>事实</option></select></div>
+          <div class="sup"><span class="n">03</span>
+            <input id="p-s2-claim" placeholder="主张"><input id="p-s2-ev" placeholder="依据">
+            <select id="p-s2-kind"><option>推断</option><option>事实</option></select></div>
+        </div>
+        <label class="cb"><input type="checkbox" id="p-sample"> 用了示意数字，页脚要标出来</label>
+      </div>
+    </details>
+
+    <p class="hintline">财务那三格（战略 / 团队 / 我）不用你填 —— 报告里按<b>固定范式</b>从财务数字和
+      JD 职责原文生成：每一格只引用页上算出来的数和 JD 原句，数字变句子跟着变，句式不变。</p>
+  </section>
+</main>
+
+<div class="actionbar">
+  <div class="in">
+    <div class="stat" id="stat">还在准备问题…</div>
+    <button class="go" id="run" type="button" disabled>生成研究报告 <span class="ar">→</span></button>
+  </div>
+</div>
+
+<div class="logs" id="logs">
+  <div class="logs-in">
+    <div class="logs-h">
+      <span class="t" id="logtitle"><i></i>生成中</span>
+      <span class="m" id="logmeta"></span>
+    </div>
+    <pre id="logbody"></pre>
+    <div class="logs-f">
+      <span class="m" id="logfoot"></span>
+      <button class="go" id="open" type="button" style="display:none">打开报告 <span class="ar">→</span></button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var MAX = 8;
+  var $ = function(id){ return document.getElementById(id); };
+  var S = { draft: null, questions: [], busy: false, job: null, poll: null,
+            answers: null, running: false, done: false };
+
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function val(id){ var el = $(id); return el ? el.value.trim() : ''; }
+  function setVal(id, v){ var el = $(id); if(el) el.value = v == null ? '' : v; }
+
+  /* ---------- 载入 ---------- */
+  function fromB64(b64){
+    try{
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for(var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder('utf-8').decode(bytes);
+    }catch(e){ return null; }
+  }
+
+  var raw = sessionStorage.getItem('brief.draft');
+  if(!raw){
+    // 也认地址里直接带的一份草案（base64）。演示时可以跳过上一步，
+    // 排查版式时也不用每次都从贴 JD 点一遍。
+    var carried = new URLSearchParams(location.search).get('draft');
+    if(carried) raw = fromB64(carried);
+  }
+  if(!raw){
+    $('main').innerHTML = '<div class="empty"><h2>还没贴 JD。</h2>'
+      + '<p>这一屏的问题是从 JD 的职责里长出来的，没有 JD 就没有依据。先回上一步贴一条。</p>'
+      + '<a href="/">← 去贴 JD</a></div>';
+    $('stat').textContent = '等一份 JD';
+    return;
+  }
+  try{ S.draft = JSON.parse(raw); }catch(e){ S.draft = null; }
+  if(!S.draft){
+    $('main').innerHTML = '<div class="empty"><h2>这份 JD 没读出来。</h2>'
+      + '<p>浏览器里存的那份数据坏了，回上一步重新解析一次。</p><a href="/">← 去贴 JD</a></div>';
+    return;
+  }
+
+  setVal('f-company', S.draft.company);
+  setVal('f-industry', S.draft.industry);
+  setVal('f-position', S.draft.position);
+
+  var src = S.draft.source_ref || '粘贴正文';
+  var respN = (S.draft.responsibilities || []).length;
+  var reqN = (S.draft.requirements || []).length;
+  $('ctx').innerHTML = '读到 <b>' + respN + ' 条职责</b> · ' + reqN + ' 条要求 · 来源：' + esc(src);
+
+  /* ---------- A 行业是否可检索 ---------- */
+  // 招聘站给的行业字段是「汽车研发/制造」这种站点分类，两个特征：带斜杠，
+  // 或者是「互联网 / 计算机 / 制造」这类部门名。这类词拿去搜，结果和行业无关。
+  function looksCategory(v){
+    if(/[\/／]/.test(v)) return true;
+    return /(制造|研发|服务|互联网|计算机|软件|金融|汽车)/.test(v) && v.length <= 8;
+  }
+
+  function industryCheck(){
+    var v = val('f-industry');
+    var flag = $('indflag'), tip = $('indtip');
+    if(!v){
+      flag.className = 'flag'; flag.textContent = '空';
+      tip.className = 'tip'; tip.innerHTML = '这一格空的，后面的检索会直接失败。填一个能搜的行业。';
+      return;
+    }
+    if(looksCategory(v)){
+      flag.className = 'flag'; flag.textContent = '像招聘站分类';
+      tip.className = 'tip';
+      tip.innerHTML = '<b>↑</b> 这个写法是招聘站的分类，拿去搜什么都搜不到。'
+        + '换成一句能描述「这家公司靠什么赚钱」的话，比如「智能电动车」而不是「汽车研发/制造」。';
+    }else{
+      flag.className = 'flag ok'; flag.textContent = '可以搜';
+      tip.className = 'tip';
+      tip.innerHTML = '检索会用这个词找行业趋势、竞争格局和上下游。它决定了报告前四节写什么。';
+    }
+  }
+  // 三个字段任意一个改动都要重算能不能生成。原来只挂到 industryCheck / saveDraft 上，
+  // 结果「行业改对了、标签变绿了、按钮还是灰的」—— 界面上看不出这两件事有关系。
+  ['f-company', 'f-industry', 'f-position'].forEach(function(id){
+    $(id).addEventListener('input', function(){
+      if(id === 'f-industry') industryCheck();
+      saveDraft();
+      refreshStat();
+    });
+  });
+  industryCheck();
+
+  function saveDraft(){
+    S.draft.company = val('f-company');
+    S.draft.industry = val('f-industry');
+    S.draft.position = val('f-position');
+    sessionStorage.setItem('brief.draft', JSON.stringify(S.draft));
+  }
+
+  /* ---------- B 问题 ---------- */
+  function payloadDraft(){
+    return {
+      company: val('f-company'),
+      industry: val('f-industry'),
+      position: val('f-position'),
+      responsibilities: S.draft.responsibilities || [],
+      requirements: S.draft.requirements || []
+    };
+  }
+
+  function skeleton(){
+    $('qpanel').innerHTML = '<div class="skel">'
+      + '<div style="width:88%"></div><div style="width:74%"></div>'
+      + '<div style="width:92%"></div><div style="width:66%"></div></div>';
+    $('qmeta').textContent = '正在按职责生成…';
+  }
+
+  async function genQuestions(){
+    if(S.busy) return;
+    S.busy = true;
+    $('regen').disabled = true;
+    skeleton();
+    try{
+      var res = await fetch('/api/plan', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(payloadDraft())
+      });
+      var data = await res.json();
+      if(!data.ok){ failQuestions(data.reason, data.hint); return; }
+      S.questions = data.questions || [];
+      renderQuestions();
+      $('qmeta').textContent = S.questions.length + ' 条 · ' + data.seconds + ' 秒';
+      refreshStat();
+    }catch(err){
+      failQuestions('问题没生成出来', '连不上本机服务，确认 python scripts/demo.py 还开着。');
+    }finally{
+      S.busy = false;
+      $('regen').disabled = false;
+    }
+  }
+
+  function failQuestions(reason, hint){
+    $('qpanel').innerHTML = '<div style="padding:22px 0;font:400 12.5px/1.8 var(--sans);color:#ff9c94">'
+      + '<b style="display:block;color:#ffb3ac;margin-bottom:6px">' + esc(reason) + '</b>'
+      + esc(hint || '') + '</div>';
+    $('qmeta').textContent = '没生成出来';
+    $('stat').textContent = '问题没生成出来，重试或回上一步补职责';
+  }
+
+  function syncQuestions(){
+    // 删之前先把 DOM 里的当前值读回来，否则刚改的那条会被覆盖。
+    var rows = $('qpanel').querySelectorAll('.q input');
+    rows.forEach(function(el, i){
+      if(S.questions[i]) S.questions[i].text = el.value;
+    });
+  }
+
+  function renderQuestions(){
+    if(!S.questions.length){
+      $('qpanel').innerHTML = '<div class="qadd" style="border-top:none">'
+        + '<button id="addq" type="button">+ 加一条</button>'
+        + '<span class="left">0 条</span></div>';
+      bindAdd();
+      return;
+    }
+    var html = S.questions.map(function(q, i){
+      var drv = q.index ? '由第 ' + q.index + ' 条职责' : '通用';
+      var title = q.index ? esc(q.driver) : '不属于任何一条具体职责';
+      return '<div class="q">'
+        + '<span class="n">' + String(i + 1).padStart(2, '0') + '</span>'
+        + '<input value="' + esc(q.text) + '" data-i="' + i + '">'
+        + '<span class="drv' + (q.index ? '' : ' generic') + '" title="' + title + '">' + drv + '</span>'
+        + '<button class="del" type="button" data-del="' + i + '" title="删掉这条">×</button>'
+        + '</div>';
+    }).join('');
+    var left = MAX - S.questions.length;
+    $('qpanel').innerHTML = '<div class="qlist">' + html + '</div>'
+      + '<div class="qadd"><button id="addq" type="button"' + (left <= 0 ? ' disabled' : '') + '>+ 加一条</button>'
+      + '<span class="left">' + (left > 0 ? '还能加 ' + left + ' 条' : '到上限了，删一条才能加') + '</span></div>';
+
+    $('qpanel').querySelectorAll('input[data-i]').forEach(function(el){
+      el.addEventListener('input', function(){
+        S.questions[+el.dataset.i].text = el.value;
+        refreshStat();
+      });
+    });
+    $('qpanel').querySelectorAll('[data-del]').forEach(function(el){
+      el.addEventListener('click', function(){
+        syncQuestions();
+        S.questions.splice(+el.dataset.del, 1);
+        renderQuestions();
+        refreshStat();
+      });
+    });
+    bindAdd();
+  }
+
+  function bindAdd(){
+    var btn = $('addq');
+    if(!btn) return;
+    btn.addEventListener('click', function(){
+      syncQuestions();
+      if(S.questions.length >= MAX) return;
+      S.questions.push({ text:'', driver:'', index:0 });
+      renderQuestions();
+      var inputs = $('qpanel').querySelectorAll('input[data-i]');
+      var last = inputs[inputs.length - 1];
+      if(last) last.focus();
+      refreshStat();
+    });
+  }
+
+  $('regen').addEventListener('click', function(){
+    if(!confirm('重新生成会覆盖当前这 ' + S.questions.length + ' 条，改过的内容会丢。继续？')) return;
+    genQuestions();
+  });
+
+  function refreshStat(){
+    saveDraft();
+    var n = S.questions.length;
+    var empty = S.questions.filter(function(q){ return !q.text.trim(); }).length;
+    var el = $('stat');
+    var company = val('f-company'), industry = val('f-industry');
+    var args = [];
+
+    if(!company){ args.push('<span class="w">缺公司名</span>'); }
+    if(!industry){ args.push('<span class="w">缺行业</span>'); }
+    else if(looksCategory(industry)){ args.push('<span class="w">行业不可检索，改成能搜的词</span>'); }
+    if(!n){ args.push('<span class="w">还没有问题</span>'); }
+    if(empty){ args.push('<span class="w">' + empty + ' 条问题空着</span>'); }
+    if(n && n < 3){ args.push('<span class="w">问题太少，报告会很薄</span>'); }
+
+    var btn = $('run');
+    if(args.length){
+      el.innerHTML = '<span class="why">还不能生成，按按钮跳过去改：</span>' + args.join(' · ');
+      // 这里不把按钮设成 disabled：一个点不动的按钮不会告诉你为什么点不动。
+      // 标成 blocked，点了就跳到出问题的那一格并标红。
+      btn.disabled = false;
+      btn.classList.add('blocked');
+      btn.setAttribute('aria-disabled', 'true');
+    }else{
+      el.innerHTML = '<b>' + company + '</b> · ' + esc(industry) + ' · ' + n + ' 个问题'
+        + ' · 预计 70–150 秒';
+      btn.classList.remove('blocked');
+      btn.removeAttribute('aria-disabled');
+      // 跑起来之后（或已经跑完）不能再被输入框改回「可点」：
+      // 否则同一个任务会被点两次，白花一遍钱。
+      btn.disabled = S.running || S.done;
+    }
+  }
+
+  /* 按钮点不动时，把话说在出问题的那一格上，别只留一句灰字在底栏 */
+  function pointAtProblem(){
+    var target = null;
+    if(!val('f-company')) target = $('f-company');
+    else if(!val('f-industry') || looksCategory(val('f-industry'))) target = $('f-industry');
+    else if(!S.questions.length || S.questions.length < 3) target = $('regen');
+    else{
+      for(var i = 0; i < S.questions.length; i++){
+        if(!S.questions[i].text.trim()){
+          target = $('qpanel').querySelector('input[data-i="' + i + '"]');
+          break;
+        }
+      }
+    }
+    if(!target) return;
+    target.scrollIntoView({ behavior:'smooth', block:'center' });
+    target.focus({ preventScroll:true });
+    target.classList.remove('deny');
+    void target.offsetWidth;
+    target.classList.add('deny');
+    setTimeout(function(){ target.classList.remove('deny'); }, 1700);
+  }
+
+  /* ---------- C 产品判断 ---------- */
+  // 只有这一块是人工输入。财务的落点不在这里：它按固定范式从数字和 JD 生成，
+  // 让人填反而会变成「填一段看起来像分析的话」。
+  function buildAnswers(){
+    var p = {
+      claim: val('p-claim'),
+      is_sample: $('p-sample').checked,
+      supports: []
+    };
+    for(var i = 0; i < 3; i++){
+      var c = val('p-s' + i + '-claim');
+      if(!c) continue;
+      p.supports.push({ claim: c, evidence: val('p-s' + i + '-ev'), kind: val('p-s' + i + '-kind') });
+    }
+    var out = {};
+    if(p.claim && p.supports.length) out.product_judgement = p;
+    return out;
+  }
+
+  function markFilled(){
+    var a = buildAnswers();
+    var cp = $('chk-product');
+    var hasP = !!a.product_judgement;
+    cp.textContent = hasP ? '已填' : '未填';
+    cp.className = 'chk' + (hasP ? ' on' : '');
+  }
+  document.addEventListener('input', function(e){
+    if(e.target.closest('#fold-product')) markFilled();
+  });
+
+  $('loadsample').addEventListener('click', async function(){
+    var btn = this;
+    btn.disabled = true;
+    try{
+      var res = await fetch('/api/answers-sample');
+      var data = await res.json();
+      var a = data.answers || {};
+      var p = a.product_judgement || {};
+      setVal('p-claim', p.claim);
+      (p.supports || []).slice(0, 3).forEach(function(s, i){
+        setVal('p-s' + i + '-claim', s.claim);
+        setVal('p-s' + i + '-ev', s.evidence);
+        setVal('p-s' + i + '-kind', s.kind === '事实' ? '事实' : '推断');
+      });
+      $('p-sample').checked = !!p.is_sample;
+      $('fold-product').open = true;
+      markFilled();
+    }catch(err){
+      alert('示例读不到，检查 answers.sample.json 是否还在项目根目录。');
+    }finally{
+      btn.disabled = false;
+    }
+  });
+
+  /* ---------- 生成 ---------- */
+  function openLogs(){
+    $('logs').classList.add('on');
+    document.body.style.paddingBottom = '390px';
+  }
+  function closeLogs(){
+    $('logs').classList.remove('on');
+    document.body.style.paddingBottom = '96px';
+  }
+
+  $('run').addEventListener('click', async function(){
+    if(S.running || S.done) return;
+    var btn = this;
+    if(btn.classList.contains('blocked')){
+      // 缺东西的时候按下去不是什么都不做，而是跳到该改的那一格。
+      pointAtProblem();
+      return;
+    }
+    S.running = true;
+    btn.disabled = true;
+    btn.innerHTML = '正在生成…';
+    $('stat').innerHTML = '<b>开始跑了</b> · 下面滚的是它每一步真实吐出来的话';
+
+    openLogs();
+    $('logtitle').className = 't';
+    $('logtitle').innerHTML = '<i></i>生成中';
+    $('logbody').innerHTML = '<span class="ln">提交任务…</span>';
+    $('logmeta').textContent = '';
+    $('logfoot').textContent = '行业层最慢，命中缓存时整轮只要几秒';
+    $('open').style.display = 'none';
+
+    var body = payloadDraft();
+    body.answers = buildAnswers();
+
+    try{
+      var res = await fetch('/api/generate', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(body)
+      });
+      var data = await res.json();
+      if(!data.ok){ throw new Error(data.reason || '任务没起来'); }
+      S.job = data.id;
+      poll();
+    }catch(err){
+      finish('failed', err.message || '任务没起来');
+    }
+  });
+
+  function poll(){
+    var started = Date.now();
+    S.poll = setInterval(async function(){
+      var res, data;
+      try{
+        res = await fetch('/api/jobs/' + S.job);
+        data = await res.json();
+      }catch(e){ return; }
+      if(!data.ok) return;
+      var job = data.job;
+      var lines = job.logs || [];
+      $('logbody').innerHTML = lines.map(function(l){
+        var bad = /跳过|失败|断了|error/i.test(l);
+        return '<span class="ln' + (bad ? ' err' : '') + '">' + esc(l) + '</span>';
+      }).join('') || '<span class="ln">…</span>';
+      $('logbody').scrollTop = $('logbody').scrollHeight;
+      $('logmeta').textContent = Math.round((Date.now() - started) / 1000) + ' s';
+
+      if(job.state === 'done'){
+        clearInterval(S.poll);
+        finish('done', job);
+      }else if(job.state === 'failed'){
+        clearInterval(S.poll);
+        finish('failed', job.error);
+      }
+    }, 900);
+  }
+
+  function finish(state, payload){
+    var btn = $('run');
+    S.running = false;
+    if(state === 'done'){
+      S.done = true;
+      $('logtitle').className = 't done';
+      $('logtitle').innerHTML = '<i></i>完成';
+      $('logfoot').textContent = payload.kb + ' KB · ' + payload.facts + ' 条来源 · 共 ' + payload.seconds + ' 秒';
+      $('stat').innerHTML = '<b>报告已生成</b> · 点右边打开';
+      $('open').style.display = 'inline-flex';
+      $('open').onclick = function(){ location.href = payload.out; };
+      // 生成完这个按钮改成「打开报告」：再点一次只会白花一遍钱。
+      // 旧的监听还在，靠上面那个 S.done 提前 return 挡掉。
+      btn.disabled = false;
+      btn.innerHTML = '打开报告 <span class="ar">→</span>';
+      btn.onclick = function(){ location.href = payload.out; };
+      return;
+    }
+    $('logtitle').className = 't fail';
+    $('logtitle').innerHTML = '<i></i>断了';
+    $('logfoot').textContent = payload || '失败';
+    $('stat').innerHTML = '<span class="w">生成断了</span> · 上面最后一行写了断在哪层';
+    btn.disabled = false;
+    btn.innerHTML = '重试一次 <span class="ar">→</span>';
+  }
+
+  /* ---------- 起手 ---------- */
+  refreshStat();
+  genQuestions();
+
+  // 直接展开 C 区：演示时想跳过「点两下」，截图核对时也不用想办法模拟点击。
+  if(new URLSearchParams(location.search).get('open') === '1'){
+    $('fold-product').open = true;
+  }
+
+  // 自带一个「返回顶部重来」的入口：改 JD 时不用手动清 sessionStorage。
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && $('logs').classList.contains('on')) closeLogs();
+  });
+})();
+</script>
+</body>
+</html>

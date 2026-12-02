@@ -11,6 +11,7 @@ import re
 from .models import REQUIRED_CELLS, Cell, Fact, IndustryLayer, Violation
 
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?%?")
+YEAR = re.compile(r"^(?:19|20)\d{2}$")
 STALE_AFTER_YEARS = 2
 
 
@@ -19,18 +20,25 @@ def numbers_in(text: str) -> list[str]:
     return [m.group(0).replace(",", "") for m in NUMBER.finditer(text)]
 
 
-def data_numbers_in(text: str) -> list[str]:
+def data_numbers_in(text: str, *, skip_years: bool = False) -> list[str]:
     """只抽真正的数据，跳过型号。
 
     `NOMI 4.0`、`iPhone 15` 里的数字是产品名的一部分，不是待核对的数据。
     不排除它们，报告里每提一次产品型号都会被判成编造。
+
+    skip_years 用于正文：年份是时间坐标，不是测量值。正文写「2025 年之前」
+    不需要一条含 2025 的事实来背书；但 claim 是来源的转述，那里的年份必须
+    来自引文，否则等于替来源补话。
     """
     out: list[str] = []
     for match in NUMBER.finditer(text):
         head = text[: match.start()].rstrip()
         if head and head[-1].isascii() and head[-1].isalpha():
             continue
-        out.append(match.group(0).replace(",", ""))
+        value = match.group(0).replace(",", "")
+        if skip_years and YEAR.match(value):
+            continue
+        out.append(value)
     return out
 
 
@@ -71,6 +79,11 @@ def _check_fact(fact: Fact, cell_name: str, allowed_urls: set[str]) -> list[Viol
     return out
 
 
+def check_fact(fact: Fact, name: str, allowed_urls: set[str]) -> tuple[Violation, ...]:
+    """单条事实的校验。给生命周期判据这类「不在格子里的事实」复用。"""
+    return tuple(_check_fact(fact, name, allowed_urls))
+
+
 def _check_cell(cell: Cell, allowed_urls: set[str]) -> list[Violation]:
     out: list[Violation] = []
 
@@ -80,7 +93,7 @@ def _check_cell(cell: Cell, allowed_urls: set[str]) -> list[Violation]:
             return out
 
         if not cell.facts:
-            if numbers_in(cell.text):
+            if data_numbers_in(cell.text, skip_years=True):
                 out.append(
                     Violation(
                         cell=cell.name,
@@ -93,7 +106,7 @@ def _check_cell(cell: Cell, allowed_urls: set[str]) -> list[Violation]:
         for fact in cell.facts:
             covered.update(data_numbers_in(fact.claim))
 
-        uncovered = [n for n in data_numbers_in(cell.text) if n not in covered]
+        uncovered = [n for n in data_numbers_in(cell.text, skip_years=True) if n not in covered]
         if uncovered:
             out.append(
                 Violation(
@@ -136,6 +149,68 @@ def validate_cells(
     for cell in cells:
         out.extend(_check_cell(cell, allowed_urls))
     return tuple(out)
+
+
+def prune_cells(
+    cells: tuple[Cell, ...],
+    allowed_urls: set[str],
+    required: tuple[str, ...] = (),
+) -> tuple[tuple[Cell, ...], tuple[Violation, ...]]:
+    """先丢坏事实，再判断整格是否还不成立。
+
+    这一步是给降级分档次：一条事实的年份写错，不该让整节作废 ——
+    实测里模型最常犯的就是「引文说第二季度，claim 写成 2026 年第二季度」，
+    一刀切降级会让公司层只剩一格，报告看起来像没查。
+
+    丢事实不会掩盖编造：正文里的数字如果失去支撑，这一格照样判违规、照样降级。
+    """
+    out: list[Cell] = []
+    violations: list[Violation] = []
+
+    present = {c.name for c in cells}
+    violations.extend(
+        Violation(cell=name, detail=f"缺格：{name}") for name in required if name not in present
+    )
+
+    for cell in cells:
+        if cell.status != "有结论" or not cell.facts:
+            violations.extend(_check_cell(cell, allowed_urls))
+            out.append(cell)
+            continue
+
+        good: list[Fact] = []
+        dropped: list[str] = []
+        for fact in cell.facts:
+            if _check_fact(fact, cell.name, allowed_urls):
+                dropped.append(fact.claim[:40])
+            else:
+                good.append(fact)
+
+        trimmed = Cell(
+            name=cell.name, status=cell.status, text=cell.text, facts=tuple(good), note=cell.note
+        )
+        if len(good) == len(cell.facts):
+            violations.extend(_check_cell(cell, allowed_urls))
+            out.append(cell)
+            continue
+
+        covered: set[str] = set()
+        for fact in good:
+            covered.update(data_numbers_in(fact.claim))
+        uncovered = [n for n in data_numbers_in(cell.text, skip_years=True) if n not in covered]
+        if uncovered:
+            violations.append(
+                Violation(
+                    cell=cell.name,
+                    detail=(
+                        f"删掉 {len(dropped)} 条无法核对的来源后，正文数字 "
+                        f"{', '.join(uncovered)} 失去支撑"
+                    ),
+                )
+            )
+        out.append(trimmed)
+
+    return tuple(out), tuple(violations)
 
 
 def validate(layer: IndustryLayer, current_year: int = 2026) -> tuple[Violation, ...]:

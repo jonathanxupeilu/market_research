@@ -25,5 +25,8 @@ Thumbs.db
 output/
 *.pdf
 
+# 调试过程里的截图、试排 HTML、一次性脚本，用完即弃
+.scratch/
+
 # 行业层等资产缓存：可由检索与模型重建，不进版本库
 .cache/

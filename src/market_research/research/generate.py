@@ -29,7 +29,7 @@ from .models import (
     Violation,
 )
 from .search import Searcher
-from .validate import validate, validate_cells
+from .validate import prune_cells, validate
 
 log = logging.getLogger(__name__)
 
@@ -58,30 +58,35 @@ def build_queries(industry: str, year: int) -> list[str]:
     ]
 
 
-SYSTEM_PROMPT = """你是产业分析师。只依据给定材料，填写用户指定的格子。
-
-硬规则，违反任何一条这份报告就不能用：
+TRUST_RULES = """硬规则，违反任何一条这份报告就不能用：
 1. 每条事实的 quote 必须逐字抄自材料原文，不许改写、不许概括、不许拼接两处。
 2. claim 里的每个数字都必须在 quote 里逐字出现。写不出带数字的引文，就不要写数字。
 3. url 必须原样取自材料，不许自己拼或凭印象写。
 4. 材料没覆盖的格子，status 填「无公开信息」，note 写清缺什么、
    建议从哪补（如券商研报、招股书、公司公告）。
-5. 该格子对这个行业无意义时，status 填「不适用」，note 说明理由。
+5. 该格子在这里无意义时，status 填「不适用」，note 说明理由。
 6. 禁止「据估计」「约」「业内普遍认为」这类无来源表述。
 7. status 为「无公开信息」或「不适用」时，text 必须为空，不许既免责又写内容。
 8. text 只写结论，不要重复 quote 原文。
-9. **text 里出现的每个数字，都必须在某条 fact 的 claim 里出现过。** 不许自己推算、
-   不许写「按节奏测算」「预计」这类补出来的数。算不出就删掉那个数字。
-10. 正文尽量用上材料里的关键数字，每个数字会自动标注来源。但宁可少写，
-    不要为了凑数字而拼凑。
+9. **text 里出现的每个数字，都必须原样出现在某条 fact 的 claim 里。**
+   多写一个数字，整节就会被机器校验弃用 —— 宁可少一个数字，也不要让整节作废。
+   不许自己推算，不许写「按节奏测算」「预计」这类补出来的数。
+10. claim 不要自己补年份。引文说「第二季度」，claim 就写「第二季度」，
+    不要写成「2026 年第二季度」—— 补上的年份在引文里找不到，这条事实就会被丢掉。
+11. 正文尽量用上材料里的关键数字，每个数字会自动标注来源。但宁可少写，
+    不要为了凑数字而拼凑。"""
 
-只输出 JSON，不要任何解释文字。格式：
+CELL_FORMAT = """只输出 JSON，不要任何解释文字。格式：
 {"cells":[{"name":"格子名","status":"有结论","text":"结论","facts":[{"claim":"一句话","url":"材料里的链接","quote":"原文片段","year":2025,"metric":"统计口径"}],"note":""}]}
 
 name 只能取用户点名的那几个格子，拼写必须完全一致。"""
 
+SYSTEM_PROMPT = (
+    "你是产业分析师。只依据给定材料，填写用户指定的格子。\n\n" + TRUST_RULES + "\n\n" + CELL_FORMAT
+)
 
-def _render_material(hits: tuple[Hit, ...]) -> str:
+
+def render_material(hits: tuple[Hit, ...]) -> str:
     return "\n\n".join(
         f"[{i}] {h.title}\nurl: {h.url}\n摘要: {h.content}" for i, h in enumerate(hits, start=1)
     )
@@ -110,7 +115,7 @@ def _render_user(
     parts = [
         f"行业：{industry}",
         "材料：",
-        _render_material(hits),
+        render_material(hits),
         "需要填的格子（只需填这些，不要填别的）：" + "、".join(required),
     ]
     if violations:
@@ -159,7 +164,7 @@ def _as_facts(raw: Any) -> tuple[Fact, ...]:
     return tuple(out)
 
 
-def _to_cells(raw: str) -> tuple[Cell, ...]:
+def parse_cells(raw: str) -> tuple[Cell, ...]:
     data = load_json_object(raw)
     cells_raw = data.get("cells")
     if not isinstance(cells_raw, list):
@@ -184,7 +189,7 @@ def _to_cells(raw: str) -> tuple[Cell, ...]:
     return tuple(cells)
 
 
-def _degrade(
+def degrade(
     cells: tuple[Cell, ...], violations: tuple[Violation, ...], batch: Batch
 ) -> tuple[Cell, ...]:
     """把校验不过的格子降级成「无公开信息」，而不是让整份报告失败。
@@ -199,11 +204,13 @@ def _degrade(
     out: list[Cell] = []
     for cell in cells:
         if cell.name in reason_of:
+            # 违规原因写给日志，写给读者的话只说人话：这一节为什么空着。
+            log.warning("[%s] 降级 %s：%s", batch.label, cell.name, reason_of[cell.name])
             out.append(
                 Cell(
                     name=cell.name,
                     status="无公开信息",
-                    note=f"自动校验未通过，已弃用本节内容：{reason_of[cell.name][:80]}",
+                    note="本节未给结论：现有材料里的数字对不上原文，已整节弃用。",
                 )
             )
         else:
@@ -266,14 +273,16 @@ class IndustryResearcher:
                 len(raw),
                 time.time() - started,
             )
-            cells = _to_cells(raw)
-            violations = validate_cells(cells, allowed_urls, required=batch.cells)
+            parsed = parse_cells(raw)
+            cells, violations = prune_cells(parsed, allowed_urls, required=batch.cells)
             log.info("[%s] 第 %d 次校验，%d 处违规", batch.label, attempt + 1, len(violations))
+            for item in violations:
+                log.info("  - [%s] %s", item.cell, item.detail)
             if not violations:
                 return cells
 
         log.warning("[%s] 两轮校验都没过，降级问题格子：%d 处", batch.label, len(violations))
-        return _degrade(cells, violations, batch)
+        return degrade(cells, violations, batch)
 
     def research(self, industry: str, year: int = 2026, focus: str = "") -> IndustryLayer:
         hits = self._collect(industry, year, focus)
