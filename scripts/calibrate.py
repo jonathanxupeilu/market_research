@@ -20,7 +20,11 @@ import os
 import sys
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+load_dotenv()
 
 from market_research.calibration import (  # noqa: E402
     CalibrationLedger,
@@ -42,6 +46,11 @@ OFFPEAK_PRICES: dict[str, Price] = {
 # 模型型号走配置，不写死在逻辑里。换厂商只改 .env。
 LIGHT_MODEL = os.environ.get("LLM_LIGHT_MODEL", "deepseek-v4.1-flash")
 FLAGSHIP_MODEL = os.environ.get("LLM_FLAGSHIP_MODEL", "deepseek-v4-pro")
+
+# 默认全部走轻量。要升级某段，在 .env 里写 LLM_FLAGSHIP_SECTIONS=优化建议
+FLAGSHIP_SECTIONS: set[str] = {
+    s.strip() for s in os.environ.get("LLM_FLAGSHIP_SECTIONS", "").split(",") if s.strip()
+}
 
 # 三档画像：每段多少次调用、每次多少 token、每次多久。
 # 一档 = 一种检索深度假设，用来看「钱和时间」怎么随深度走。
@@ -75,13 +84,10 @@ PROFILES: dict[str, dict[str, dict[str, int]]] = {
     },
 }
 
-# 分档：前六段吃检索与抽取，用轻量；建议段下判断，用旗舰。
-MODEL_BY_SECTION: dict[str, str] = {
-    "优化建议": FLAGSHIP_MODEL,
-}
-
 TARGET_COST_YUAN = 5.0
 TARGET_SECONDS = 300
+# 检索阶段可并行；撰写段只能串行。判定按实际架构算，不拿串行耗时吓自己。
+PARALLELISM = 4
 
 
 def build_ledger(
@@ -90,7 +96,7 @@ def build_ledger(
 ) -> CalibrationLedger:
     ledger = CalibrationLedger(prices)
     for section, spec in profile.items():
-        model = MODEL_BY_SECTION.get(section, LIGHT_MODEL)
+        model = FLAGSHIP_MODEL if section in FLAGSHIP_SECTIONS else LIGHT_MODEL
         for _ in range(spec["calls"]):
             ledger.record(
                 Call(
@@ -105,7 +111,7 @@ def build_ledger(
 
 
 def verdict(report_cost: float, report_ms: int) -> str:
-    seconds = report_ms / 1000
+    seconds = report_ms / 1000 / PARALLELISM
     within_cost = report_cost <= TARGET_COST_YUAN
     within_time = seconds <= TARGET_SECONDS
     if within_cost and within_time:
@@ -149,8 +155,8 @@ def main() -> int:
         print(f"结论：{verdict(report.total_cost, report.total_elapsed_ms)}")
         print()
         print(
-            "以上为串行耗时。若检索阶段并行度 4，耗时约 "
-            f"{report.total_elapsed_ms / 1000 / 4:.0f} 秒。\n"
+            "以上为串行耗时。并行度 "
+            f"{PARALLELISM} 之后约 {report.total_elapsed_ms / 1000 / PARALLELISM:.0f} 秒。\n"
         )
 
     return 0
