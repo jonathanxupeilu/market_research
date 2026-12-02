@@ -1,0 +1,6 @@
+[[index]]
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true
+
+[[index]]
+url = "https://mirrors.aliyun.com/pypi/simple/"
