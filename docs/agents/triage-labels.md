@@ -11,3 +11,6 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 | `wontfix`                  | `wontfix`            | Will not be actioned                     |
 
 With the local-markdown tracker, the label is written as a `Status:` line near the top of the issue file.
+
+One extra state exists beyond the five canonical roles: `done`, meaning accepted and closed
+(including issues closed by an explicit scope change rather than by meeting every criterion).

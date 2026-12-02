@@ -6,10 +6,9 @@
 
 from __future__ import annotations
 
-import json
-import re
 from typing import Any
 
+from ..jsonio import load_json_object
 from .models import Draft, Kind, LlmClient
 
 SYSTEM_PROMPT = """你是招聘信息抽取器。从用户给出的 JD 正文中抽取字段，只输出 JSON。
@@ -28,21 +27,6 @@ SYSTEM_PROMPT = """你是招聘信息抽取器。从用户给出的 JD 正文中
 2. 职责与要求必须压缩成要点，不要整段复述原文。
 3. 正文没写的字段留空字符串或空数组，不要填「未知」「N/A」。
 4. 不要输出 JSON 以外的任何文字。"""
-
-_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
-
-
-def _load_json(raw: str) -> dict[str, Any]:
-    """模型爱包代码块、爱加前言。这里做最宽进的处理，取第一个完整对象。"""
-    cleaned = _FENCE.sub("", raw).strip()
-    start = cleaned.find("{")
-    end = cleaned.rfind("}")
-    if start == -1 or end == -1 or end <= start:
-        raise ValueError(f"模型没有返回 JSON：{raw[:200]}")
-    data = json.loads(cleaned[start : end + 1])
-    if not isinstance(data, dict):
-        raise ValueError("模型返回的 JSON 不是对象")
-    return data
 
 
 def _as_text(value: Any) -> str:
@@ -68,7 +52,7 @@ class JdParser:
             raise ValueError("JD 正文为空，无法解析")
 
         raw = self._llm.complete(system=SYSTEM_PROMPT, user=body)
-        data = _load_json(raw)
+        data = load_json_object(raw)
 
         company = _as_text(data.get("company"))
         industry = _as_text(data.get("industry"))
