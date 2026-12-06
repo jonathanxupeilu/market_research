@@ -29,6 +29,7 @@ from .research.analysis import analyze
 from .research.cache import AnalysisCache, CompanyCache, FinanceCache, IndustryCache
 from .research.company import CompanyResearcher
 from .research.finance import HttpxFetcher, fetch_finance, resolve_security
+from .research.fit import FitCache, judge, mode_hint
 from .research.generate import IndustryResearcher, UnverifiableLayerError
 from .research.models import FinanceLayer
 from .research.search import from_env as search_from_env
@@ -211,6 +212,12 @@ def run(job: Job, emit: Emit | None = None) -> Outcome:
     started = time.time()
     cached: list[str] = []
 
+    # 先拦「O2O 这类交易方式当行业名」：它不花钱，但会一路跑到底，产出一份
+    # 每条都有据、每句都和公司无关的报告。拦在入口，比事后解释便宜。
+    hint = mode_hint(job.industry)
+    if hint:
+        raise PipelineError("industry", hint)
+
     def since() -> str:
         return f"{time.time() - started:.0f} 秒"
 
@@ -244,6 +251,26 @@ def run(job: Job, emit: Emit | None = None) -> Outcome:
             raise PipelineError("company", f"公司层未通过校验：{err}") from err
         company_cache.save(company)
         say(f"公司层完成，累计耗时 {since()}")
+
+    # 两层各自都有据，不代表它们讲的是同一门生意：行业名填错时，
+    # 行业层会引着「医药 O2O」的原文一路通过校验，公司层则老老实实写二手回收。
+    # 这一步把它们摆在一起判一次，对不上就停 —— 交付一份自相矛盾的报告更贵。
+    fit_cache = FitCache(root=job.cache_root / "fit")
+    verdict = (
+        None
+        if job.stale("industry")
+        else fit_cache.load(job.company, job.industry)
+    )
+    if verdict is None:
+        verdict = judge(company, layer, llm)
+        if verdict.same:
+            fit_cache.save(job.company, job.industry, verdict)
+    if not verdict.same:
+        suggestion = f"，行业改成「{verdict.better}」" if verdict.better else ""
+        raise PipelineError(
+            "industry",
+            f"行业名与公司业务对不上（{verdict.reason or '两份材料不是同一门生意'}）{suggestion}",
+        )
 
     finance_cache = FinanceCache(root=job.cache_root / "finance")
     finance = None if job.stale("finance") else finance_cache.load(job.company)

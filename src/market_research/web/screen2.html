@@ -396,10 +396,20 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
   $('ctx').innerHTML = '读到 <b>' + respN + ' 条职责</b> · ' + reqN + ' 条要求 · 来源：' + esc(src);
 
   /* ---------- A 行业是否可检索 ---------- */
-  // 招聘站给的行业字段是「汽车研发/制造」这种站点分类，两个特征：带斜杠，
-  // 或者是「互联网 / 计算机 / 制造」这类部门名。这类词拿去搜，结果和行业无关。
+  // 两种「填了但不能用」的写法：
+  // 1. 招聘站的分类（「汽车研发/制造」），拿去搜什么都搜不到；
+  // 2. 交易方式（O2O / SaaS / 电商），搜到的全是医药 O2O、生鲜 O2O 这类
+  //    别的生意 —— 每条都真实，每条都和这家公司无关，报告会一路跑完还全错。
+  var MODE_WORDS = ['o2o','b2b','b2c','c2c','b2b2c','saas','paas','iaas',
+                    '电商','电子商务','平台','互联网','移动互联网',
+                    '共享经济','新零售','直播带货','私域','数字化','信息化'];
+  function modeWord(v){
+    var k = v.trim().toLowerCase().replace(/\s+/g, '');
+    return MODE_WORDS.indexOf(k) >= 0 ? v.trim() : '';
+  }
   function looksCategory(v){
     if(/[\/／]/.test(v)) return true;
+    if(modeWord(v)) return true;
     return /(制造|研发|服务|互联网|计算机|软件|金融|汽车)/.test(v) && v.length <= 8;
   }
 
@@ -409,6 +419,15 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
     if(!v){
       flag.className = 'flag'; flag.textContent = '空';
       tip.className = 'tip'; tip.innerHTML = '这一格空的，后面的检索会直接失败。填一个能搜的行业。';
+      return;
+    }
+    var mode = modeWord(v);
+    if(mode){
+      flag.className = 'flag'; flag.textContent = '是交易方式';
+      tip.className = 'tip';
+      tip.innerHTML = '<b>↑</b> 「' + esc(mode) + '」说的是货怎么送到人手里，不是这家公司卖什么。'
+        + '拿它去搜，会命中医药 ' + esc(mode) + '、生鲜 ' + esc(mode) + ' —— 全都和这家公司无关。'
+        + '改成品类加环节，比如「二手 3C 回收」「社区生鲜零售」。';
       return;
     }
     if(looksCategory(v)){
