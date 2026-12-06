@@ -285,8 +285,8 @@ def finance_read(
         claim = f"{moves_text}，营收却 {rev_d}：花法换了，不是规模缩了。"
         strategy = (
             f"两手同时收：资本开支 {capex_d}、{rd_word} {rd_d}，营收却 {rev_d}。"
-            "钱不是走了，是从「扩产能、铺车型」转到「把已经建成的东西卖出更多钱」。"
-            "接下来能拿到预算的，是能直接换成单车收入或毛利的方向。"
+            "钱不是走了，是从「扩产能、铺新业务」转到「把已经建成的东西卖出更多钱」。"
+            "接下来能拿到预算的，是能直接换成毛利的方向。"
         )
     elif capex_d and not capex_down:
         claim = f"{moves_text}，营收 {rev_d}：还在铺产能的阶段，花钱先保交付。"
@@ -329,7 +329,7 @@ def finance_read(
             f"{rd_word} {rd_d}，营收 {rev_d}：{rd_word}占营收从 {rate_start} 降到 {rate_end}"
             + (f"，每 1 元投入对应的营收涨到 {efficiency} 倍" if efficiency else "")
             + "。能省的地方只有两处——把靠人力堆的规则换成模型，"
-            "把验证从「跑通 demo」换成「上车后扛不扛得住」。所以考核不会停在模型分数上。"
+            "把验证从「跑通 demo」换成「上线后扛不扛得住」。所以考核不会停在模型分数上。"
         )
     elif rate_start and rate_end:
         team = (
@@ -378,8 +378,8 @@ def finance_read(
                     f"跨端落地的 {counts['交付']} 条"
                     + (f"、兜底与数据质量的 {counts['兜底']} 条" if counts["兜底"] else "")
                     + f"（一条可落进多类）{tail}。"
-                    f"{closing}所以第一件事是把 agent 收成两三个能闭环的车内任务，"
-                    "第二件事是把完成率、接管率、首次响应延迟、离线可用率的口径在开工前定死。"
+                    f"{closing}所以第一件事是把 agent 收成两三个能闭环的任务，"
+                    "第二件事是把完成率、转人工率、首次响应延迟、离线可用率的口径在开工前定死。"
                 ),
                 kind="推断",
                 basis=(

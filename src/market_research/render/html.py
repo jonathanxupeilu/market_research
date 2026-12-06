@@ -1231,7 +1231,7 @@ def _breakdown_block(report: Report) -> str:
         _head("08", "财务拆解", "Breakdown", 0)
         + body
         + '<p class="fn">口径：合并报表；年度数只取年报，季度数按各市场披露原样标注。'
-        "车型级收入与研发资本化比例写在年报附注，本 demo 未取。</p>"
+        "分部级收入与研发资本化比例写在年报附注，本 demo 未取。</p>"
     )
 
 
