@@ -54,3 +54,18 @@ def test_second_screen_resumes_the_job_it_left_running() -> None:
     assert "resumeJob()" in html
     assert "data.joined" in html, "服务端说「已经有一轮在跑」时，页面要接上它的日志"
     assert "submitting" in html, "两次 async 之间双击能钻进来，得单独挡一道"
+
+
+def test_industry_is_guessed_from_the_company_name() -> None:
+    html = read("screen2.html")
+    assert "/api/industry" in html, "行业名按公司名判断，别再让人手填"
+    assert "guessIndustry" in html
+    stat = html.split("function refreshStat(){")[1].split("function pointAtProblem")[0]
+    assert "缺行业" not in stat, "留空会在生成时自动判断，不该再当成阻塞条件"
+    assert "modeWord(industry)" in stat, "填成交易方式才要拦"
+
+
+def test_guessed_industry_never_overwrites_what_the_user_typed() -> None:
+    html = read("screen2.html")
+    assert "indEdited" in html, "人改过的值要压过自动判断，否则一敲公司名就把人写的东西换掉"
+    assert "if(S.indEdited && !force) return;" in html

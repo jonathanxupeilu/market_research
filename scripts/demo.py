@@ -42,6 +42,8 @@ from market_research.pipeline import (  # noqa: E402
     write_answers,
 )
 from market_research.plan import generate_plan  # noqa: E402
+from market_research.research.infer import GuessCache, infer  # noqa: E402
+from market_research.research.search import from_env as search_from_env  # noqa: E402
 
 WEB = ROOT / "src" / "market_research" / "web"
 SAMPLES = ROOT / "docs" / "samples"
@@ -107,6 +109,30 @@ def _parse(payload: dict[str, Any]) -> dict[str, Any]:
     return {
         "ok": True,
         "draft": _draft_json(draft),
+        "seconds": round(time.time() - started, 1),
+    }
+
+
+def _industry(payload: dict[str, Any]) -> dict[str, Any]:
+    """公司名 → 行业名。屏 2 拿到结果先填上，人想改随时改。"""
+    started = time.time()
+    company = normalize_company(str(payload.get("company") or ""))
+    if not company:
+        return {"ok": False, "reason": "没有公司名", "hint": "公司名是这一步唯一的输入"}
+
+    cache = GuessCache(root=ROOT / ".cache" / "industry-name")
+    guess = cache.load(company)
+    cached = guess is not None
+    if guess is None:
+        guess = infer(company, search_from_env(max_results=5), from_env(max_tokens=PARSE_TOKENS))
+        cache.save(company, guess)
+    return {
+        "ok": True,
+        "industry": guess.industry,
+        "reason": guess.reason,
+        "confident": guess.confident,
+        "urls": list(guess.urls),
+        "cached": cached,
         "seconds": round(time.time() - started, 1),
     }
 
@@ -348,7 +374,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         route = self.path.split("?")[0]
-        if route not in ("/api/parse", "/api/plan", "/api/generate"):
+        if route not in ("/api/parse", "/api/plan", "/api/generate", "/api/industry"):
             self._json(404, {"ok": False, "reason": "没有这个地址"})
             return
         length = int(self.headers.get("Content-Length") or 0)
@@ -374,6 +400,8 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         worker = _parse if route == "/api/parse" else _plan
+        if route == "/api/industry":
+            worker = _industry
         try:
             result = worker(payload)
         except Exception as err:  # noqa: BLE001
@@ -381,7 +409,10 @@ class Handler(BaseHTTPRequestHandler):
             # 吞掉异常只会让人对着一个转圈的界面猜。
             result = {
                 "ok": False,
-                "reason": "解析失败" if route == "/api/parse" else "问题生成失败",
+                "reason": {
+                    "/api/parse": "解析失败",
+                    "/api/industry": "行业名判断失败",
+                }.get(route, "问题生成失败"),
                 "hint": f"{type(err).__name__}: {err}",
             }
         self._json(200, result)

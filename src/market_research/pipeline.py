@@ -31,6 +31,7 @@ from .research.company import CompanyResearcher
 from .research.finance import HttpxFetcher, fetch_finance, resolve_security
 from .research.fit import FitCache, judge, mode_hint
 from .research.generate import IndustryResearcher, UnverifiableLayerError
+from .research.infer import GuessCache, infer
 from .research.models import FinanceLayer
 from .research.search import from_env as search_from_env
 from .research.synthesize import SynthesisCache, synthesize
@@ -224,14 +225,31 @@ def run(job: Job, emit: Emit | None = None) -> Outcome:
     llm = from_env(max_tokens=job.max_tokens)
     searcher = search_from_env(max_results=5)
 
+    # 行业名交给人填最容易错：招聘站给的是站点分类，人顺手写个自己熟悉的说法，
+    # 都可能填成交易方式。这一格机器能从公司名判断，就别让人填。
+    # 填了就按填的走 —— 人改过的值是最后的决定。
+    industry = job.industry.strip()
+    if not industry:
+        guess_cache = GuessCache(root=job.cache_root / "industry-name")
+        guess = guess_cache.load(job.company) or infer(job.company, searcher, llm)
+        guess_cache.save(job.company, guess)
+        if not guess.ok:
+            raise PipelineError(
+                "industry",
+                f"行业名没判断出来（{guess.reason}）。手动填一个「品类加环节」，"
+                "比如「二手3C回收」而不是「O2O」。",
+            )
+        industry = guess.industry
+        say(f"行业名自动判断：「{industry}」—— {guess.reason}")
+
     industry_cache = IndustryCache(root=job.cache_root / "industry")
-    layer = None if job.stale("industry") else industry_cache.load(job.industry)
+    layer = None if job.stale("industry") else industry_cache.load(industry)
     if layer is not None:
         cached.append("industry")
-        say(f"行业层命中缓存（{industry_cache.age_days(job.industry)} 天前），未产生费用")
+        say(f"行业层命中缓存（{industry_cache.age_days(industry)} 天前），未产生费用")
     else:
         try:
-            layer = IndustryResearcher(searcher=searcher, llm=llm).research(job.industry)
+            layer = IndustryResearcher(searcher=searcher, llm=llm).research(industry)
         except UnverifiableLayerError as err:
             raise PipelineError("industry", f"行业层未通过校验：{err}") from err
         industry_cache.save(layer)
@@ -245,7 +263,7 @@ def run(job: Job, emit: Emit | None = None) -> Outcome:
     else:
         try:
             company = CompanyResearcher(searcher=searcher, llm=llm).research(
-                job.company, job.industry
+                job.company, industry
             )
         except UnverifiableLayerError as err:
             raise PipelineError("company", f"公司层未通过校验：{err}") from err
@@ -259,12 +277,12 @@ def run(job: Job, emit: Emit | None = None) -> Outcome:
     verdict = (
         None
         if job.stale("industry")
-        else fit_cache.load(job.company, job.industry)
+        else fit_cache.load(job.company, industry)
     )
     if verdict is None:
         verdict = judge(company, layer, llm)
         if verdict.same:
-            fit_cache.save(job.company, job.industry, verdict)
+            fit_cache.save(job.company, industry, verdict)
     if not verdict.same:
         suggestion = f"，行业改成「{verdict.better}」" if verdict.better else ""
         raise PipelineError(
@@ -289,14 +307,14 @@ def run(job: Job, emit: Emit | None = None) -> Outcome:
     synthesis = (
         None
         if job.stale("synthesis")
-        else synthesis_cache.load(job.company, job.industry, job.role)
+        else synthesis_cache.load(job.company, industry, job.role)
     )
     if synthesis is not None:
         cached.append("synthesis")
         say("判断层命中缓存")
     else:
         synthesis = synthesize(layer, company, llm, focus=job.focus, finance=finance)
-        synthesis_cache.save(job.company, job.industry, synthesis, job.role)
+        synthesis_cache.save(job.company, industry, synthesis, job.role)
         say(f"判断层完成，累计耗时 {since()}")
 
     # 生命周期与价值链是从行业层推出来的：行业层重跑，这两个必须跟着重算。
@@ -304,14 +322,14 @@ def run(job: Job, emit: Emit | None = None) -> Outcome:
     analysis = (
         None
         if (job.stale("analysis") or job.stale("industry"))
-        else analysis_cache.load(job.industry)
+        else analysis_cache.load(industry)
     )
     if analysis is not None:
         cached.append("analysis")
         say("生命周期与价值链命中缓存")
     else:
         analysis = analyze(layer, llm, focus=job.focus, searcher=searcher)
-        analysis_cache.save(job.industry, analysis)
+        analysis_cache.save(industry, analysis)
         say(f"生命周期与价值链完成，累计耗时 {since()}")
 
     # 集中度那几条补充材料不在行业层里，合并进 hits 才能让来源显示标题而不是裸链接。

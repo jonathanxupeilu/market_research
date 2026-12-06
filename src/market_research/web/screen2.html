@@ -345,7 +345,8 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
   var MAX = 8;
   var $ = function(id){ return document.getElementById(id); };
   var S = { draft: null, questions: [], busy: false, job: null, poll: null,
-            answers: null, running: false, done: false, submitting: false };
+            answers: null, running: false, done: false, submitting: false,
+            indEdited: false, guessing: false, indAuto: null };
 
   function esc(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
@@ -417,8 +418,9 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
     var v = val('f-industry');
     var flag = $('indflag'), tip = $('indtip');
     if(!v){
-      flag.className = 'flag'; flag.textContent = '空';
-      tip.className = 'tip'; tip.innerHTML = '这一格空的，后面的检索会直接失败。填一个能搜的行业。';
+      flag.className = 'flag'; flag.textContent = '自动判断';
+      tip.className = 'tip';
+      tip.innerHTML = '留空也行 —— 会按公司名去搜，自己判断一个能搜的行业。想自己定就直接写。';
       return;
     }
     var mode = modeWord(v);
@@ -445,12 +447,53 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
   // 结果「行业改对了、标签变绿了、按钮还是灰的」—— 界面上看不出这两件事有关系。
   ['f-company', 'f-industry', 'f-position'].forEach(function(id){
     $(id).addEventListener('input', function(){
-      if(id === 'f-industry') industryCheck();
+      if(id === 'f-industry'){ S.indEdited = true; industryCheck(); }
       saveDraft();
       refreshStat();
+      // 换了公司名，行业要跟着重判。慢一点再发，别每敲一个字就检索一次。
+      if(id === 'f-company'){
+        if(S.timerInd) clearTimeout(S.timerInd);
+        S.timerInd = setTimeout(guessIndustry, 800);
+      }
     });
   });
   industryCheck();
+
+  /* ---------- 行业名：按公司名判断 ---------- */
+  // 这一格原来要人填，人填错一次，整份报告讲的就是别人的生意：招聘站给的是
+  // 站点分类，人顺手写个自己熟悉的说法，都可能写成 O2O 这种交易方式。
+  function guessIndustry(force){
+    var company = val('f-company').trim();
+    if(!company || S.guessing) return;
+    if(S.indEdited && !force) return;                    // 人填过就听人的
+    var cur = val('f-industry');
+    if(cur && !looksCategory(cur) && !force) return;     // 已经是能搜的词，不必重判
+    S.guessing = true;
+    $('indflag').className = 'flag'; $('indflag').textContent = '判断中…';
+    fetch('/api/industry', {method:'POST', headers:{'Content-Type':'application/json'},
+                            body: JSON.stringify({company: company})})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        S.guessing = false;
+        if(!d.ok || !d.industry){
+          $('indflag').className = 'flag'; $('indflag').textContent = '判不出来';
+          $('indtip').className = 'tip';
+          $('indtip').innerHTML = '<b>↑</b> 按公司名判断不出行业'
+            + (d.reason ? '：' + esc(d.reason) : '') + '。手动填一个「品类加环节」。';
+          return;
+        }
+        setVal('f-industry', d.industry);
+        S.indAuto = d;
+        saveDraft(); refreshStat();
+        $('indflag').className = 'flag ok'; $('indflag').textContent = '自动判断';
+        $('indtip').className = 'tip';
+        $('indtip').innerHTML = '按公司名判断：<b>' + esc(d.industry) + '</b>'
+          + (d.reason ? ' · ' + esc(d.reason) : '')
+          + (d.confident ? '' : ' <span class="w">（没找到能引的原文，建议核对）</span>')
+          + '<br>这个词决定报告前四节写什么。不对就直接改 —— 改了就以你写的为准。';
+      })
+      .catch(function(){ S.guessing = false; });
+  }
 
   function saveDraft(){
     S.draft.company = val('f-company');
@@ -604,8 +647,9 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
     var args = [];
 
     if(!company){ args.push('<span class="w">缺公司名</span>'); }
-    if(!industry){ args.push('<span class="w">缺行业</span>'); }
-    else if(looksCategory(industry)){ args.push('<span class="w">行业不可检索，改成能搜的词</span>'); }
+    // 行业留空不算缺：生成时会按公司名自己判断。只有填了不可用的词才拦。
+    if(industry && looksCategory(industry)){ args.push('<span class="w">行业不可检索，改成能搜的词</span>'); }
+    else if(industry && modeWord(industry)){ args.push('<span class="w">行业写成了交易方式</span>'); }
     if(!n){ args.push('<span class="w">还没有问题</span>'); }
     if(empty){ args.push('<span class="w">' + empty + ' 条问题空着</span>'); }
     if(n && n < 3){ args.push('<span class="w">问题太少，报告会很薄</span>'); }
@@ -619,8 +663,9 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
       btn.classList.add('blocked');
       btn.setAttribute('aria-disabled', 'true');
     }else{
-      el.innerHTML = '<b>' + company + '</b> · ' + esc(industry) + ' · ' + n + ' 个问题'
-        + ' · 预计 70–150 秒';
+      el.innerHTML = '<b>' + company + '</b> · '
+        + (industry ? esc(industry) : '<span class="w">行业按公司名自动判断</span>')
+        + ' · ' + n + ' 个问题 · 预计 70–150 秒';
       btn.classList.remove('blocked');
       btn.removeAttribute('aria-disabled');
       // 跑起来之后（或已经跑完）不能再被输入框改回「可点」：
@@ -633,7 +678,7 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
   function pointAtProblem(){
     var target = null;
     if(!val('f-company')) target = $('f-company');
-    else if(!val('f-industry') || looksCategory(val('f-industry'))) target = $('f-industry');
+    else if(looksCategory(val('f-industry'))) target = $('f-industry');
     else if(!S.questions.length || S.questions.length < 3) target = $('regen');
     else{
       for(var i = 0; i < S.questions.length; i++){
@@ -912,6 +957,8 @@ h1{margin:0;font:600 34px/1.28 var(--sans);letter-spacing:-.02em;color:var(--ink
   loadAnswers();
   if(!restoreQuestions()) genQuestions();
   refreshStat();
+  // 行业空着、或者还是招聘站那个分类（「汽车研发/制造」），就按公司名判一个。
+  if(!val('f-industry') || looksCategory(val('f-industry'))) guessIndustry();
   resumeJob();
 
   // 直接展开 C 区：演示时想跳过「点两下」，截图核对时也不用想办法模拟点击。
